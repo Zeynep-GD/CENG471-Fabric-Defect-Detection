@@ -10,7 +10,7 @@ The project will use classical MATLAB image processing to detect fabric defects,
 
 ## Current status
 
-P01 provides the shared configuration and interfaces. P02 is technically complete on Zeynep's local checkout. The verified AFID manifest includes 244 images, with 147 in development and 97 in test. There are 104 local binary masks and three documented exclusions. Duhan's independent preview review and local reproduction are pending. Detection and the demo are planned for later stages.
+P01 provides the shared configuration and interfaces. P02 verified 244 AFID images, with 147 in development and 97 in test, 104 local binary masks, and three documented exclusions. Duhan's independent dataset review and reproduction are pending. P03 adds shared preprocessing, a baseline detector, and mask cleanup. The shared pipeline and demo are planned for later stages.
 
 ## Target repository structure
 
@@ -23,11 +23,11 @@ CENG471-Fabric-Defect-Detection/
 ├── config/
 │   └── defaultConfig.m
 ├── src/
-│   ├── preprocessImage.m          (future)
-│   ├── detectBaseline.m           (future)
+│   ├── preprocessImage.m
+│   ├── detectBaseline.m
 │   ├── detectGabor.m              (future)
 │   ├── detectGLCM.m               (future)
-│   ├── postprocessMask.m          (future)
+│   ├── postprocessMask.m
 │   ├── analyzeDefects.m           (future)
 │   ├── evaluateMetrics.m          (future)
 │   ├── visualizeResults.m         (future)
@@ -46,7 +46,7 @@ CENG471-Fabric-Defect-Detection/
 │   └── runExperiments.m           (future)
 ├── tests/
 │   ├── testDatasetPreparation.m
-│   ├── testDetection.m            (future)
+│   ├── testDetection.m
 │   └── testMetrics.m              (future)
 ├── results/
 │   ├── calibration/               (local)
@@ -174,7 +174,96 @@ Algorithm-related numerical defaults are provisional starting values. Use only d
 
 Use pixel counts for precision (`TP/(TP+FP)`), recall (`TP/(TP+FN)`), F1 (`2*TP/(2*TP+FP+FN)`), and IoU (`TP/(TP+FP+FN)`). A zero denominator makes precision or recall `NaN`. F1 and IoU are `NaN` when both masks are empty and zero when exactly one mask is empty. Report valid sample counts for averages, micro-averages from pooled pixel counts, and the false-positive pixel rate for defect-free images. See the [dataset manifest contract](dataset/README.md#final-manifest) for paths and split labels.
 
+## P03 baseline workflow
+
+1. `I = preprocessImage(raw, cfg)` accepts logical, `uint8`, `uint16`, and normalized real `single` or `double` grayscale or RGB images. It converts to normalized double, uses luminance for RGB, and optionally smooths with a Gaussian of standard deviation 0.8 pixels. Smoothing repeats the nearest edge pixel outside the image.
+2. `[rawMask, score] = detectBaseline(I, cfg)` estimates a background `B` by averaging the 31 × 31 neighborhood of each pixel with the same replicated border rule. The anomaly score is `abs(I - B)`. Pixels strictly above 0.08 on the normalized scale become `true` in the raw mask, so both bright and dark deviations can be detected.
+3. `mask = postprocessMask(rawMask, cfg)` opens with a radius-1 disk, closes with a radius-2 disk, then removes 8-connected components smaller than 20 square pixels. A radius of 0 disables the corresponding operation. A minimum area of 0 or 1 disables component removal. Future integration should call this cleanup once on the detector output.
+
+All three stages preserve spatial dimensions. The baseline can respond to normal weave or illumination changes. It may miss low-contrast defects or the interior of a large uniform defect when that defect becomes the local mean. Window size, threshold, and cleanup defaults are provisional. Opening and area filtering may also remove genuine small defects. Keep reference masks unchanged and use development images only to investigate parameter choices.
+
+### Run the synthetic checks
+
+From the repository root in MATLAB, run the following commands. MATLAB R2026b completed all three synthetic check groups. `checkcode` reported zero findings in the three sources and the test file.
+
+```matlab
+addpath(fullfile(pwd, 'tests'));
+testDetection();
+files = {'src/preprocessImage.m','src/detectBaseline.m', ...
+    'src/postprocessMask.m','tests/testDetection.m'};
+for k = 1:numel(files)
+    assert(isempty(checkcode(files{k},'-id')));
+end
+```
+
+### Repeat the AFID development smoke test
+
+Run this block from the repository root with the verified AFID layout. It reproduces the foreground counts and saves one six-panel figure per image under `results/figures/p03_baseline/`. The validation run also saved `0025_019_02_dev_detail.png` by zooming the figure axes around its 9-pixel annotation.
+
+```matlab
+addpath(fullfile(pwd,'src'), fullfile(pwd,'config'));
+cfg = defaultConfig();
+off = cfg;
+off.postprocessing.openingRadiusPx = 0;
+off.postprocessing.closingRadiusPx = 0;
+off.postprocessing.minRegionAreaPx = 0;
+manifestPath = fullfile('dataset','manifest.csv');
+opts = detectImportOptions(manifestPath,'Delimiter',',');
+opts = setvartype(opts,{'image_id','image_path','mask_path','fabric_type','split'},'string');
+manifest = readtable(manifestPath,opts);
+dev = manifest(manifest.split == "dev",:);
+ids = ["0025_019_02", "0073_010_03", "0001_000_02", "0001_000_03"];
+out = fullfile('results','figures','p03_baseline');
+if ~isfolder(out), mkdir(out); end
+
+for id = ids
+    row = dev(dev.image_id == id,:);
+    assert(height(row) == 1);
+    raw = imread(row.image_path);
+    I = preprocessImage(raw,cfg);
+    [rawMask,score] = detectBaseline(I,cfg);
+    cleaned = postprocessMask(rawMask,cfg);
+    disabled = postprocessMask(rawMask,off);
+    assert(isequal(rawMask,disabled));
+    assert(isequal(size(raw),size(I),size(score),size(rawMask),size(cleaned)));
+    gt = false(size(rawMask));
+    if row.is_defective
+        gt = imread(row.mask_path);
+    end
+    fprintf('%s  raw=%d  cleaned=%d  disabled=%d\n', ...
+        id, nnz(rawMask), nnz(cleaned), nnz(disabled));
+
+    fig = figure('Visible','off','Position',[40 40 1450 900]);
+    layout = tiledlayout(fig,6,1,'TileSpacing','compact','Padding','compact');
+    title(layout,id,'Interpreter','none');
+    panels = {raw,I,score,rawMask,cleaned,gt};
+    labels = {'Original','Preprocessed','Absolute residual', ...
+        'Raw mask / cleanup disabled','Default cleanup','Development ground truth'};
+    limits = {[0 255],[0 1],[0 max(cfg.baseline.residualThreshold,max(score(:)))], ...
+        [0 1],[0 1],[0 1]};
+    for k = 1:numel(panels)
+        ax = nexttile(layout);
+        imagesc(ax,panels{k},limits{k});
+        axis(ax,'image','off');
+        colormap(ax,gray(256));
+        title(ax,labels{k});
+    end
+    exportgraphics(layout,fullfile(out,id + "_dev.png"),'Resolution',120);
+    close(fig);
+end
+```
+
+| Development image | Label | Raw / cleanup disabled | Default cleanup |
+| --- | --- | ---: | ---: |
+| `0025_019_02` | Defective, 9 annotated pixels | 141,746 | 16,650 |
+| `0073_010_03` | Defective, 4,796 annotated pixels | 255,534 | 14,928 |
+| `0001_000_02` | Defect-free | 43,058 | 7,749 |
+| `0001_000_03` | Defect-free | 243,368 | 12,437 |
+
+Counts are predicted foreground pixels. In the defect-free examples, the weave and fabric transitions produced false detections even after cleanup. The small-defect preview shows a larger predicted patch near the annotation and surrounding weave responses. The four images are a smoke test with the shared defaults. [Detailed P03 study notes](docs/zeynep_notes.md#2026-12-06--p03-preprocessing-baseline-and-morphology)
+
 ## Git workflow
+
 
 Use the team branches `zeynep` and `duhan` for assigned work and keep `main` as the shared integration branch. Before editing, check the current branch and working tree with `git branch --show-current` and `git status --short --branch`. Review changes before committing on your own branch. Open a pull request into `main`, have the other team member review it, then merge after review. Coordinate edits to shared files.
 
