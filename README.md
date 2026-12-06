@@ -10,7 +10,7 @@ The project will use classical MATLAB image processing to detect fabric defects,
 
 ## Current status
 
-P01 provides the project folders, shared configuration, and interface documentation. Detection algorithms are not implemented yet. `main.m`, the dataset manifest, and the source, experiment, and test scripts are scheduled for later stages. There is no detection demo to run at this stage.
+P01 provides the shared configuration and interfaces. P02 is technically complete on Zeynep's local checkout. The verified AFID manifest includes 244 images, with 147 in development and 97 in test. There are 104 local binary masks and three documented exclusions. Duhan's independent preview review and local reproduction are pending. Detection and the demo are planned for later stages.
 
 ## Target repository structure
 
@@ -34,15 +34,18 @@ CENG471-Fabric-Defect-Detection/
 │   └── runDetection.m             (future)
 ├── dataset/
 │   ├── README.md
-│   ├── manifest.csv               (future, tracked)
+│   ├── manifest.csv
+│   ├── exclusions.csv
 │   ├── defective/                 (local)
 │   ├── non_defective/             (local)
-│   └── ground_truth/              (local)
+│   ├── ground_truth/              (local, original annotations)
+│   └── ground_truth_binary/       (local, generated)
 ├── experiments/
-│   ├── prepareDataset.m           (future)
+│   ├── prepareDataset.m
 │   ├── calibrateTexture.m         (future)
 │   └── runExperiments.m           (future)
 ├── tests/
+│   ├── testDatasetPreparation.m
 │   ├── testDetection.m            (future)
 │   └── testMetrics.m              (future)
 ├── results/
@@ -62,13 +65,13 @@ CENG471-Fabric-Defect-Detection/
 | --- | --- |
 | `config/` | Shared MATLAB settings. |
 | `src/` | Image processing, detection, analysis, evaluation, and visualization functions. |
-| `dataset/` | Dataset instructions and the future manifest, with images and masks stored locally. |
+| `dataset/` | Dataset instructions, the verified manifest, and documented exclusions. Images and masks are stored locally. |
 | `experiments/` | Dataset preparation, texture calibration, and batch experiment scripts. |
 | `tests/` | Detection and metric checks. |
 | `results/` | Locally generated calibration files, figures, and metrics. |
 | `docs/` | References, contributions, development logs, report, and presentation. |
 
-Empty folders that Git should preserve contain `.gitkeep`. The six local data and output folders are ignored and can be recreated after cloning.
+Empty folders that Git should preserve contain `.gitkeep`. Git ignores the local raw and generated data and experiment output folders.
 
 ## MATLAB environment and local setup
 
@@ -94,6 +97,15 @@ mkdir(fullfile('dataset', 'ground_truth'));
 mkdir(fullfile('results', 'calibration'));
 mkdir(fullfile('results', 'figures'));
 mkdir(fullfile('results', 'metrics'));
+```
+
+With the same AFID files in place, reproduce the final manifest and canonical masks from the repository root in MATLAB. See the dataset documentation for the expected distribution and instructions for comparing the two local copies. [Dataset setup and verification](dataset/README.md#run-and-inspect)
+
+```matlab
+addpath(fullfile(pwd, 'experiments'));
+manifest = prepareDataset('approved');
+addpath(fullfile(pwd, 'tests'));
+testDatasetPreparation();
 ```
 
 ## Shared configuration
@@ -160,7 +172,7 @@ Algorithm-related numerical defaults are provisional starting values. Use only d
 
 `totalAreaPx` is the number of defective pixels, and `areaPercent` is 100 times that count divided by the total number of image pixels. An empty mask has zero defects and zero area. `runtimeSec` measures preprocessing, detection, postprocessing, and area analysis. Disk I/O, plotting, and calibration are excluded. Report calibration time separately.
 
-Use pixel counts for precision (`TP/(TP+FP)`), recall (`TP/(TP+FN)`), F1 (`2*TP/(2*TP+FP+FN)`), and IoU (`TP/(TP+FP+FN)`). A zero denominator makes precision or recall `NaN`. F1 and IoU are `NaN` when both masks are empty and zero when exactly one mask is empty. Report valid sample counts for averages, micro-averages from pooled pixel counts, and the false-positive pixel rate for defect-free images. See the [dataset manifest contract](dataset/README.md#planned-manifest) for paths and split labels.
+Use pixel counts for precision (`TP/(TP+FP)`), recall (`TP/(TP+FN)`), F1 (`2*TP/(2*TP+FP+FN)`), and IoU (`TP/(TP+FP+FN)`). A zero denominator makes precision or recall `NaN`. F1 and IoU are `NaN` when both masks are empty and zero when exactly one mask is empty. Report valid sample counts for averages, micro-averages from pooled pixel counts, and the false-positive pixel rate for defect-free images. See the [dataset manifest contract](dataset/README.md#final-manifest) for paths and split labels.
 
 ## Git workflow
 

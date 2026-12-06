@@ -7,15 +7,48 @@ Use this template for Gabor, GLCM, texture calibration, area analysis, evaluatio
 - Zeynep took on P02 on the `zeynep` branch. Codex assisted with the MATLAB validator, checks, and documentation.
 - The local audit decoded 106 defective images, 141 images in the defect-free folder, and 107 masks. It found 103 exact filename matches and unresolved naming, annotation, and fabric coverage issues. See the [dataset audit](../dataset/README.md#local-audit) for observed counts and filenames.
 - A temporary six-image MATLAB fixture verified manifest creation, duplicate grouping, leading zeros on CSV import, repeatable output, and preservation of an existing conflicting manifest. The fixture is separate from AFID.
-- The shared settings are seed 42 and a 60%/40% target. The local split and manifest are pending an agreed policy for the audit findings. There are no AFID detection or calibration results for this stage.
+- The shared settings are seed 42 and a 60%/40% target. The initial audit stopped before partitioning and the P02-R revision addressed the reported issues. Detection and calibration are later stages.
 
 ## 2026-12-06 — P02-R annotation review
 
-- Zeynep specified the annotation and exclusion rules. Codex assisted with the validator revision, MATLAB runs, preview inspection, and documentation. Zeynep and Duhan still need to record their visual review.
+- Zeynep specified the annotation and exclusion rules. Codex assisted with the validator revision, MATLAB runs, preview inspection, and documentation.
 - MATLAB audited all 107 source masks and produced nine diagnostic PNGs and a per-mask CSV. All 107 annotations matched their associated images in size, including the four numbered masks. The two OR unions contained 82 and 86 foreground pixels. The `0080_036_01` candidate covers 233,499 pixels (22.27%) along a broad dark strip, making it an important example for visual review. The raw-file inventory and SHA-256 hashes matched before and after the audit. See the [dataset audit](../dataset/README.md#local-audit).
-- Three listed exceptions leave 244 candidates. The six-image synthetic fixture exercised positive-gray conversion, transparent background, rejection of alpha-only ambiguity, OR, logical-PNG readback, a repeatable 4/2 split, identifiers with leading zeros, duplicate grouping, and manifest conflict protection. The real AFID partition, masks, and manifest remain pending visual approval.
+- The six-image synthetic fixture exercised positive-gray conversion, transparent background, rejection of alpha-only ambiguity, OR, logical-PNG readback, a repeatable 4/2 split, identifiers with leading zeros, duplicate grouping, and manifest conflict protection.
 
-### Technical study notes for P02 and P02-R
+## 2026-12-06 — P02-FINAL
+
+- The nine previews were reviewed with AI assistance. Zeynep ran `prepareDataset('approved')` and produced the local manifest and 104 canonical masks. Duhan's independent preview review and reproduction are pending.
+- Codex reran approved mode and `testDatasetPreparation()` in MATLAB R2026b. The existing manifest contains 244 unique IDs, 104 defective and 140 normal. The 147 development IDs and 97 test IDs are disjoint. All image paths and defective mask paths exist, normal mask paths are empty, and all 104 canonical PNGs match the expected logical arrays. The full per-fabric table matches the manifest. SHA-256 hashes and modification timestamps for the raw inventory, masks, and both CSVs matched before and after. [Dataset verification](../dataset/README.md#final-manifest)
+- The audit CSV shows 106 nonempty source annotations, with a minimum of 9, a maximum of 233,499, and 17 below 20 pixels before any numbered-mask unions. A 20-pixel minimum detected component area or morphological opening can remove genuine small defects. Investigate this in P03 and later development-only experiments. Fabric `05` has no defective test image.
+
+### Technical study notes for dataset preparation
+
+The workflow lists the raw PNGs, parses the image ID and fabric and defect codes, and matches annotations by full filename stem. Numbered source masks are converted separately before their pixelwise OR. A logical mask stores one true or false value per pixel. When a PNG has alpha, that channel describes opacity. In this AFID copy all stored alpha values are positive, so the project uses positive gray for foreground. The audit reports pixel ranges, counts, and histogram bins for reviewing that decision.
+
+The final dataset excludes `0100_025_08` for missing annotation and reference fabric coverage, `0106_010_03` for a black annotation with no other mask channel, and `0018_00_01` for an unverified identity and label. The other rows use repository-relative paths so the same CSV works in either checkout.
+
+After checking annotations, the approved mode assigns images to `dev` or `test` within each fabric and defect-status group. Seed 42 repeats the same random order for the same inputs; exact decoded copies are assigned together. Keeping whole images together prevents the same pixels from entering both partitions as separate samples. Source roll IDs are unavailable, so this cannot group related images from the same roll. Detector tuning and texture reference calibration use development data only. Test images and test masks are reserved for evaluation after the settings are fixed.
+
+#### Functions in `prepareDataset.m`
+
+Local helpers below are called inside `prepareDataset.m`. The examples illustrate those internal calls.
+
+| Function | Inputs, outputs, and purpose | Example |
+| --- | --- | --- |
+| `prepareDataset` | Takes an optional mode. The default audit mode writes diagnostics and returns an empty table. Approved mode validates sources and returns the accepted manifest table. | `manifest = prepareDataset('approved')` |
+| `listPngs` | Takes the dataset root and subfolder and returns relative PNG paths and any folder or filename issues. Checks one directory level. | `[files, issues] = listPngs(datasetRoot,'ground_truth')` |
+| `readPng` | Takes the repo root and a relative file path and returns pixels, palette, and alpha after checking PNG metadata. | `[M,map,A] = readPng(repoRoot,maskPath)` |
+| `inspectMask` | Takes pixels, optional palette, and optional alpha. Returns the logical foreground, grayscale source, and audit statistics. Raises an error for ambiguous encoding. | `[B,M,stats] = inspectMask(pixels,colors,alpha)` |
+| `fullIntensity` | Takes a pixel array and returns its encoding's full-scale value for white or opaque, such as 255 for 8-bit PNG. | `fullIntensity(uint8(10))` returns 255. |
+| `writeDiagnostics` | Takes the source paths, statistics, and image-to-mask mappings. Writes the audit CSV and representative previews for visual review. | `writeDiagnostics(repoRoot,masks,maskStats,statNames,sourceRows,candidateMasks,image_path,accepted)` |
+| `savePreview` | Takes an output path, source images, alpha, component and combined masks, and a multiple-mask flag. Exports the diagnostic figure. | `savePreview(file,id,raw,rawMap,gray,alpha,binary,combined,true)` shows the union overlay. |
+| `showPixels` | Takes a figure axis, pixels, display limits, and a heading. Renders an image at its correct aspect ratio. | `showPixels(ax,M,[0 255],'Raw mask')` |
+| `saveBinaryMasks` | Takes output paths, expected logical arrays, and the accepted defective rows. Writes missing PNGs and verifies each saved array pixel by pixel. | `saveBinaryMasks(repoRoot,mask_path,candidateMasks,accepted & is_defective)` |
+| `splitImages` | Takes fabrics, defect labels, duplicate groups, and experiment settings. Returns one `dev` or `test` string per row. Keeps duplicate groups together. | `split = splitImages(fabrics,labels,groups,cfg.experiment)` |
+| `writeCsv` | Takes a table, output folder, filename, and an optional pre-publish callback. Compares existing CSV content and publishes only after required checks. | `writeCsv(exclusions,datasetRoot,'exclusions.csv')` |
+| `deleteTemporary` | Takes the temporary CSV path and deletes that file if present. The cleanup runs after success or failure. | `deleteTemporary(temporary)` |
+
+#### MATLAB built-ins
 
 | Function or command | Input, output, and reason for using it | Small example and limitation |
 | --- | --- | --- |
@@ -36,7 +69,7 @@ Use this template for Gabor, GLCM, texture calibration, area analysis, evaluatio
 | `figure`, `tiledlayout`, `imagesc`, `image` | Arrange preview axes, display grayscale values, and draw a red overlay with `AlphaData` equal to the scaled candidate. | `imagesc(M,[0 255])` displays 8-bit gray on a fixed scale. Zoom changes preview axes only. |
 | `histogram`, `exportgraphics` | Display counts by intensity interval and save the preview layout as a PNG. | `histogram(double(M(:)))` groups adjacent levels. The audit CSV keeps exact extrema, level counts and foreground counts. |
 | `prepareDataset`, `assert`, `try/catch` | Audit before the split, prepare approved outputs, and test expected results and failures in a temporary fixture. | `prepareDataset()` generates review artifacts. `prepareDataset('approved')` records the caller's decision to proceed and still validates the files. |
-| `height`, `head`, `groupsummary` | Inspect row counts, sample rows, and grouped manifest counts after the approved run. | `groupsummary(manifest,{'fabric_type','is_defective','split'})` reports group sizes. These counts are available for AFID only after the team approves the annotations. |
+| `height`, `head`, `groupsummary` | Inspect row counts, sample rows, and grouped manifest counts after the approved run. | `groupsummary(manifest,{'fabric_type','is_defective','split'})` reports group sizes. |
 
 ## Entry template
 

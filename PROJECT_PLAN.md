@@ -1,18 +1,18 @@
 # CENG471 | ID17 – Proje geliştirme planı
 
 **Fabric Defect Detection and Area Analysis Using Classical Image Processing Techniques**  
-Zeynep Gerçekdoğan & Duhan Demir · 6 Aralık 2026 · Revizyon 2 (P02 denetimi sonrası)  
+Zeynep Gerçekdoğan & Duhan Demir · 6 Aralık 2026 · Revizyon 3 (P02-FINAL)<br>
 **Resmî teslim: 17 Aralık 2026 · Ekip içi bitiş: 16 Aralık**
 
 ## 1. Hedef ve güncel çalışma takvimi
 
-**Güncel durum (6 Aralık):** Repo açıldı, Zeynep kendi bilgisayarına klonladı, Duhan davet edildi, `zeynep` ve `duhan` dalları kullanıcı tarafından açıldı. P01 altyapısı Zeynep tarafından tamamlandı; MATLAB R2026b ve Image Processing Toolbox doğrulandı, P01 commit edildi (push/merge ve Duhan erişimi ayrıca kontrol edilecek). P02 doğrulayıcısı Zeynep tarafından yazıldı; gerçek veri doğrulaması henüz başarısız ve manifest yok. Sıradaki iş P02-R düzeltmesi. Öncelik çalışan MATLAB uygulaması; rapor için gerçek deney kanıtları geliştirme sırasında biriktirilecek. Sunum provası en sona kalacak, ancak her modül yazılırken ne yaptığı öğrenilecek.
+**Güncel durum (6 Aralık)** — Repo açıldı, Zeynep kendi bilgisayarına klonladı, Duhan davet edildi ve ekip dalları kullanıcı tarafından açıldı. P01 altyapısı ve MATLAB R2026b ortamı doğrulandı. P02 uygulaması ve Zeynep'in yerel AFID üretimi tamamlandı. Doğrulanan manifest 147 geliştirme ve 97 test görüntüsü, yerel çıktı ise 104 ikili maske içeriyor. Duhan'ın bağımsız görsel incelemesi ve kendi bilgisayarındaki yeniden üretim kontrolü bekliyor. Veri altyapısı P03'e hazır.
 
 **Minimum ürün:** Kumaş görüntüsü → ön işleme → seçilen baseline, Gabor veya GLCM yöntemi → hata maskesi → morfolojik temizlik → kusur konumu ve alanı → sonuç görselleştirme. Ayrı deney akışı gerçek maskelerle sonuçları karşılaştıracak. Klasik görüntü işleme kullanılacak; hazır derin öğrenme modeli, YOLO veya karmaşık GUI yok. App Designer ve hibrit yöntem ancak zaman kalırsa.
 
 | Tarih | Zeynep | Duhan | Birlikte kabul kriteri |
 |---|---|---|---|
-| 6 Ara | P01 tamamlandı; P02 denetimi ve P02-R düzeltmesi | Müsait olduğunda repo ve veri kurulumu | Ortak altyapı ve doğrulanmış manifest |
+| 6 Ara | P01 ve P02-FINAL yerel doğrulaması tamamlandı | Bağımsız inceleme ve veri kurulumu bekliyor | Altyapı ve 244 satırlık doğrulanmış manifest |
 | 7 Ara | Gabor ilk sürüm | Veri eşleşme kontrolü, ön işleme, baseline | Bir kusurlu örnekte ilk gerçek maske |
 | 8 Ara | Gabor iyileştirme, GLCM | Baseline ve maske temizliği | Üç yöntem aynı arayüzle çalışıyor |
 | 9 Ara | Alan analizi, metrikler | Main ve görselleştirme | Tek görüntü demo ve sentetik testler |
@@ -90,12 +90,13 @@ CENG471-Fabric-Defect-Detection/
 |   |-- non_defective/      [local]
 |   |-- ground_truth/       [local, raw]
 |   |-- ground_truth_binary/ [local, generated]
-|   `-- exclusions.csv       [tracked, proposed P02-R]
+|   `-- exclusions.csv       [tracked]
 |-- experiments/
 |   |-- prepareDataset.m
 |   |-- calibrateTexture.m
 |   `-- runExperiments.m
 |-- tests/
+|   |-- testDatasetPreparation.m
 |   |-- testDetection.m
 |   `-- testMetrics.m
 |-- results/
@@ -112,9 +113,9 @@ CENG471-Fabric-Defect-Detection/
     `-- presentation/      [slides]
 ```
 
-**`.gitignore` başlangıcı:** `dataset/defective/`, `dataset/non_defective/`, `dataset/ground_truth/`, `dataset/ground_truth_binary/` (P02-R ile eklenecek), `results/calibration/`, `results/figures/`, `results/metrics/`, `*.asv`, `*.autosave`, `.DS_Store`, `.env`. Her biri ayrı satır. Büyük ham veri ve geçici çıktılar yerel kalır. Manifest, README, kod ve kaynak notları Git'te tutulur. Final sonuçları lisans uygunsa teslim paketine manuel ekleyin.
+**`.gitignore` kuralları** — Ham görüntü ve maske klasörleri, `dataset/ground_truth_binary/`, üretilen sonuç klasörleri ve geçici dosyalar yerel kalır. Manifest, dışlama CSV'si, README, kod ve kaynak notları Git'te tutulur. Final sonuçları lisans uygunsa teslim paketine manuel ekleyin.
 
-**Git kuralı (güncel):** Mevcut `main`, `zeynep`, `duhan` dalları kullanılır; yeni feature branch zorunlu değil. GitHub Desktop'ta Current Branch ile kendi dalını seç, Changes ekranında yalnız ilgili dosyaları incele, commit mesajını yaz, Commit to branch ve Push origin yap. GitHub üzerinden kendi dalından `main` dalına PR aç; diğer üye gözden geçirdikten sonra merge. Kendi dalını güncellemek için Fetch origin ve Branch → Merge into current branch → `main` (gerekirse önce `main` dalında Pull origin) kullan. Dalı silme, diğer üyenin değişikliklerini ezme. `duhan` dalı görünmüyorsa uzak depoya yayımlandığını kontrol et. P01 ve P02-R tamamlanmadan ortak manifest varmış gibi davranma.
+**Git kuralı (güncel):** Mevcut `main`, `zeynep`, `duhan` dalları kullanılır; yeni feature branch zorunlu değil. GitHub Desktop'ta Current Branch ile kendi dalını seç, Changes ekranında yalnız ilgili dosyaları incele, commit mesajını yaz, Commit to branch ve Push origin yap. GitHub üzerinden kendi dalından `main` dalına PR aç; diğer üye gözden geçirdikten sonra merge. Kendi dalını güncellemek için Fetch origin ve Branch → Merge into current branch → `main` (gerekirse önce `main` dalında Pull origin) kullan. Dalı silme, diğer üyenin değişikliklerini ezme. `duhan` dalı görünmüyorsa uzak depoya yayımlandığını kontrol et. Duhan çapraz kontrolde `zeynep` dalındaki doğrulanmış manifesti esas alır.
 
 
 ## 4. Duhan'ın sorumlulukları – baseline, entegrasyon ve veri çapraz kontrolü
@@ -188,7 +189,7 @@ Repo kökünden `main` çalıştırılacak; `main.m` başında `src`, `config`, 
 
 ### 7.1 Veri seti ve ayrım (Zeynep; Duhan çapraz kontrol)
 
-İlk tercih [AITEX AFID](https://www.aitex.es/afid/). Resmî sayfa 7 kumaş türü, 245 görüntü ve 4096×256 boyutunu bildiriyor; indirilen kopyanın gerçek sayısı, boyutları, arşiv isimleri, lisansı ve maske eşleşmeleri ayrıca doğrulanmalı. Veri erişimi başarısızsa alternatif maskeli veri seti iki üye tarafından onaylanır.
+Veri kaynağı AITEX AFID. Resmî açıklama 7 kumaş türü, 245 görüntü ve 4096×256 piksel bildiriyor. Yerel kopyanın sayıları ve eşleşmeleri §10'da kayıtlı. Ham verinin lisansı teyit edilmeyi bekliyor. [AITEX AFID](https://www.aitex.es/afid/)
 
 - Her görüntüyü kimlik, kumaş türü ve kusur etiketi ile kaydet. Maskeleri görsel olarak örnekle doğrula. Ham veriyi değiştirme.
 - Başlangıç için bir kumaş türünden kusurlu/kusursuz örneklerle çalış; ardından mümkün olduğunca farklı türlere genişlet. Her türde geliştirme için yeterli kusursuz örnek bul.
@@ -209,13 +210,13 @@ Payda sıfırsa Precision/Recall `NaN` (tanımsız); F1 ve IoU her iki maske bo�
 
 ## 8. Ajanla ilerleme sırası ve teslim kontrolü
 
-Her prompt tek bir görev paketi oluşturacak; ajan bütün projeyi bir defada yazmayacak. Repo ve P01 dosyaları mevcut. P02 doğrulayıcısı mevcut ama manifest üretilmedi; aşağıdaki güncel durum ve P02-R kuralları eski varsayımların önüne geçer. Ajanın MATLAB çalıştırma imkânı yoksa bunu açıkça bildirmesini, çalıştırma komutunu ve beklenen kontrolü vermesini isteyeceğiz; gerçek testi siz yapacaksınız.
+Her prompt tek bir görev paketi oluşturacak. P01 ve P02-FINAL tamamlandı. Doğrulanmış yerel manifest ve maske kuralları §10'da kayıtlı. Ajan MATLAB çalıştıramazsa çalıştırma komutunu ve beklenen kontrolü vermeli.
 
 | Paket | Sorumlu | Ajanın yapacağı iş |
 |---|---|---|
 | P01 | Zeynep | Tamamlandı; commit bildirildi, push/merge kontrol edilecek |
-| P02 | Zeynep | Doğrulayıcı hazır; gerçek veri denetimi başarısız |
-| P02-R | Zeynep | Maske yorumlama, istisnalar, doğrulanmış manifest; sıradaki |
+| P02 | Zeynep | Veri hazırlama ve yerel üretim tamamlandı |
+| P02-R / P02-FINAL | Zeynep | Maske politikası, üç dışlama ve mevcut manifest doğrulandı. Duhan'ın bağımsız çapraz kontrolü bekliyor |
 | P03 | Duhan | Ön işleme, baseline ve son işlem |
 | P04 | Zeynep | Gabor ve normal doku kalibrasyonu |
 | P05 | Zeynep | Yerel GLCM ve referans kalibrasyonu |
@@ -224,7 +225,7 @@ Her prompt tek bir görev paketi oluşturacak; ajan bütün projeyi bir defada y
 | P08 | İkisi | Toplu deney betiği (Zeynep), koşular ve çıktı denetimi (ikisi) |
 | P09 | İkisi | README, kaynaklar, rapor kanıtları ve teslim denetimi |
 
-P02-R ile P03 (sentetik görüntüde) ve P06 paralel yürüyebilir; P04/P05 de sentetik veriyle başlayabilir; referans kalibrasyonu gerçek manifestten sonra doğrulanır. P06 bağımsızdır. P07 ortak arayüzler tamamlanınca; P08 tüm yöntemler çalışınca başlar. Her promptta mevcut dosyaları ve imzaları oku, yalnız atanmış dosyaları değiştir, hazır derin öğrenme kullanma, bağımlılık eklemeden bildir, test et veya test edilemediğini yaz, değişiklikleri ve kaynakları açıkla. PR incelemeden merge etme.
+P03 ve P06 paralel yürüyebilir. P04/P05 doku referanslarını yalnız doğrulanmış manifestteki kusursuz geliştirme görüntülerinden kalibre eder. P06 bağımsızdır. P07 ortak arayüzler tamamlanınca ve P08 tüm yöntemler çalışınca başlar. Her promptta mevcut dosyaları ve imzaları oku, yalnız atanmış dosyaları değiştir, hazır derin öğrenme kullanma, bağımlılık eklemeden bildir, test et veya test edilemediğini yaz, değişiklikleri ve kaynakları açıkla. PR incelemeden merge etme.
 
 ### Hocanın şartları ve final paketi
 
@@ -252,19 +253,23 @@ GitHub Desktop → Repository → Show in Explorer ile yerel repo kökünü aç�
 
 ## 10. P02 denetim bulguları ve P02-R kararları
 
-6 Aralık'ta Zeynep'in MATLAB R2026b çıktısında `prepareDataset:ValidationFailed` ve 104 doğrulama sorunu raporlandı. 247 orijinal görüntü (106 kusurlu, 141 kusursuz klasöründe) ve 107 maske okundu; 103 kusurlu görüntü standart maske adıyla eşleşti. AITEX'in sitesindeki 245/105/140/7 sayıları ile yerel veri sürümü farklıdır. 8 kumaş kodu görüldü: 00, 01, 02, 03, 04, 05, 06, 08. Birebir görüntü kopyası bulunmadığı bildirildi. 94 maskede ara gri değer, 61 maskede tam beyaz piksel yok; 12 maskede kısmi saydamlık. Sentetik 6 görüntülük denetim 4 dev/2 test üretti; gerçek AFID split ve manifest henüz yok. Bu sayılar ajan ve kullanıcı çıktısından alınmıştır, burada bağımsız MATLAB çalıştırılmamıştır.
+İlk MATLAB R2026b denetiminde 247 orijinal görüntü (106 kusurlu, kusursuz klasöründe 141) ve 107 ham maske okundu. 103 kusurlu görüntü standart maske adıyla eşleşti. İlk denetim katı ikili maske beklentisi ve özel dosyalar nedeniyle 104 sorun bildirdi. Dokuz önizleme yapay zekâ desteğiyle incelendi ve Zeynep `prepareDataset('approved')` ile yerel çıktıları üretti. Duhan'ın bağımsız incelemesi ve yerel tekrar üretimi bekliyor.
 
-| Bulgular | Önerilen P02-R politikası (henüz uygulanmadı) |
+| Bulgular | Uygulanan yerel veri politikası |
 |---|---|
-| Ara gri değerler / beyaz piksel yok | `imread` ile değerler, varsa palet ve alpha ayrı incelenir. Arka plan sıfır ise `M > 0` aday kuraldır, kesin kaynak standardı değildir. Histogram, alan ve orijinal üzerine maske bindirme ile doğrulanır. Sabit 128 veya 255 eşiği körlemesine uygulanmaz. |
-| Saydamlık (alpha) | Gerçek alpha düzeni incelenir. Saydam arka plan doğrulanırsa görünür gri anotasyon için `(M > 0) & (alpha > 0)` adaydır; alpha tek başına anotasyon taşıyorsa ancak görsel/biçimsel kanıtla ayrı kural tanımlanır. Kararsız örnek hariç tutulur. |
-| `0044_019_04`, `0097_030_03` | `_mask1` ve `_mask2` ayrı doğrulanır; binary maskeler piksel bazında OR ile birleşir. |
-| `0100_025_08` | Eksik maske ve normal referans yok: üç yöntemli ortak değerlendirme dışında. |
-| `0106_010_03_mask.png` | Siyah maske; alpha/palet de geçerli anotasyon taşımıyorsa hariç. Kusursuz etikete çevrilmez. |
-| `0018_00_01.png` | Standart dışı ad ve standart adlı örnekten farklı içerik; etiketi doğrulanana kadar hariç. |
-| `0094_027_05` | Görüntü ve maskesi 3796×256; eşleşme doğrulanırsa olduğu gibi korunur. |
+| Ara gri değerler | 94 ham maskede ara değer, bunların 61'inde tam beyaz piksel yok. Sıfır arka planlı yerel kopyada proje kuralı `M > 0`. |
+| Saydamlık (alfa) | 12 maskede kısmi saydamlık var. Alfa 26–255 aralığında ve hiçbir pikselde sıfır değil. Griye göre kusur alanı değişmedi. |
+| `0044_019_04`, `0097_030_03` | Boyutları eşleşen numaralı maskeler ayrı doğrulandı. Piksel bazında OR sonucu sırasıyla 82 ve 86 kusur pikseli. |
+| `0100_025_08` | Maske eksik ve `08` için kusursuz referans yok. Örnek dışlandı. |
+| `0106_010_03` | Maske tamamen siyah, palet ve alfa yok. Kusurlu örnek dışlandı. |
+| `0018_00_01` | Standart dışı ad ve doğrulanmamış kusursuz kimlik nedeniyle dışlandı. Ayrı standart adlı örnek korundu. |
+| `0094_027_05` | Görüntü ve maske 3796×256 piksel olarak korundu. Diğer ham görüntü ve maskeler 4096×256 piksel. |
 
-Önce ham anotasyonların bütünlüğü değerlendirilir (detektör çalıştırılmadan). Aday maskeler için piksel histogramı, alpha değerleri, alan oranı ve overlay oluşturulur; Zeynep ile Duhan görsel doğrulamayı kaydeder. Ham maskeler yeniden yazılmaz. Belirsizlik varsa o örneği açıkça gerekçelendirerek hariç tutmak, tahmini anotasyon uydurmaktan iyidir. Onaylı dönüşüm `ground_truth_binary/<image_id>_mask.png` olarak üretilir; mantıksal `true` kusurlu piksel, `false` normal. Dosya boyutu orijinalle aynı olmalıdır. `exclusions.csv`: `image_id,reason` (gerekirse kaynak yol ve ayrıntı eklenebilir, şema belgelenir). Manifest yalnız geçerli örnekleri içerir; kesin adetler uygulama sonunda raporlanır. Aynı yöntemler aynı manifest üzerinde değerlendirilir; test sonuçlarına göre maske yorumu değiştirilmez. Ayırma yalnız veri denetimi tamamlanınca, seed 42 ve yaklaşık 60/40 oranıyla, kumaş ve kusur etiketi gözetilerek yapılır. Kaynak rulo bilgisi belirsizliği raporlanır.
+**Son doğrulama** — 244 benzersiz görüntünün 104'ü kusurlu, 140'ı kusursuz. `dev` bölümünde 84 kusursuz ve 63 kusurlu, `test` bölümünde 56 kusursuz ve 41 kusurlu görüntü var. Bölümler arasında kimlik çakışması yok. Her kumaş kodunun 12 kusursuz geliştirme referansı var. `05` kodunun kusurlu test örneği yok. Kaynak rulo kimlikleri bulunmadığı için aynı rulodan ilişkili görüntüler farklı bölümlerde bulunabilir. [Kumaş bazında dağılım](dataset/README.md#final-manifest)
+
+P02-FINAL sırasında MATLAB'da onaylı mod yeniden çalıştırıldı. 104 ikili maske beklenen mantıksal dizilerle eşleşti. Görüntü ve kusurlu maske yolları mevcut, kusursuz satırlardaki maske yolları boş. Manifest, dışlama CSV'si, ham dosyalar ve ikili maskeler SHA-256 karşılaştırmasında aynı kaldı. Sentetik test yeniden geçti. Seed 42 ve yaklaşık %60/%40 kumaş ve kusur etiketine göre ayrım korundu. [Yeniden üretim komutları](dataset/README.md#run-and-inspect)
+
+Denetim CSV'sinde boş olmayan kaynak anotasyonları 9 ile 233.499 piksel arasında. 17 kaynak anotasyonu 20 pikselin altında. Bu sayılar numaralı parçalar birleşmeden önce ölçüldü. Morfolojik açma ve `cfg.postprocessing.minRegionAreaPx = 20` gerçek küçük kusurları kaldırabilir. Etki P03 ve sonraki parametre denemelerinde yalnız geliştirme görüntüleri ve anotasyonlarıyla incelenecek. Test görüntüleri ve anotasyonları parametre seçiminde kullanılmayacak.
 
 **Kaynak ayrımı:** AITEX resmî sayfası kusuru beyaz piksel olarak tanımlar; ara gri veya alpha için kesin dönüşüm kuralı yayımlamaz. Bağımsız bir [veri denetimi](https://git.mitgai.net/alifarzadjamali/industrial-fabric-defect-inspection/blob/main/docs/dataset_audit.md) aynı ham adetleri, çoklu maskeleri ve eksik maskeyi raporlamıştır. Bu dış kaynak sadece veri anormalliklerinin karşılaştırması içindir; onun kodu veya öğrenme modeli kullanılmaz.
 
@@ -283,7 +288,9 @@ Zeynep ve Duhan her paket sonunda kendi `docs/zeynep_notes.md` ve `docs/duhan_no
 | P02 komutu/fonksiyonu | Görevi ve neden kullanılır |
 |---|---|
 | `addpath(fullfile(pwd,'experiments'))` | MATLAB arama yoluna deney klasörünü ekler; proje kökünden çalıştırılır. |
-| `manifest = prepareDataset()` | Yerel veriyi doğrular, koşullar sağlanırsa manifest üretir ve table döndürür. Şu an gerçek veri için hata veriyor; P02-R bekleniyor. |
+| `prepareDataset()` | Yerel dosyaları denetler ve tanı önizlemelerini yazar. |
+| `manifest = prepareDataset('approved')` | Onaylı ikili maskeleri ve manifesti üretir veya mevcut çıktıları doğrular. |
+| `testDatasetPreparation()` | Geçici sentetik PNG'lerle dönüştürmeyi, OR işlemini ve tekrarlanabilir bölmeyi sınar. |
 | `head(manifest)` | Başarılı çağrı sonrası tablonun ilk satırlarını gösterir; yol ve split kontrolü yapılır. |
 | `height(manifest)` | Başarılı çağrı sonrası kabul edilen görüntü sayısını gösterir; ham sayıyla karıştırılmaz. |
 | `dir`, `imfinfo`, `imread` | Sırasıyla dosya listeleme, görüntü üstverisi ve piksel okuma; alfa/palet gerekiyorsa ayrı çıktılar okunur. |
@@ -293,7 +300,7 @@ Zeynep ve Duhan her paket sonunda kendi `docs/zeynep_notes.md` ve `docs/duhan_no
 
 ## 13. Duhan'a ve yeni sohbete devir özeti
 
-- Tamamlandı: repo ve P01; P02 doğrulayıcı kodu ve sentetik testi. Gerçek AFID doğrulaması geçmedi. Manifest ve deneyler yok, P02 commit/push/merge yapılmadı. P01 push/merge durumunu kontrol edin.
-- Zeynep'in hemen sonraki işi: P02-R. Duhan geldiğinde aynı veri klasörlerini kurup ortak kodu/manifesti doğrular, ardından P03 (preprocessing, baseline, morphology) ve P07 (entegrasyon) görevlerini üstlenir. Zeynep P04/P05/P06 ve deney betiğinden sorumlu kalır. Yeni görev değişikliği yapılırsa bu tablo ve gerçek katkı notları güncellenir; P02-R henüz tamamlanmış sayılmaz.
-- Ajan prompt sırası: P02-R → P03 ve P06 paralel → P04/P05 → P07 → P08 → P09. P03/P06 sentetik örneklerle P02-R sırasında da başlayabilir. Test verisi parametre seçimi için kullanılmaz.
+- P01 ve P02-FINAL tamamlandı. `zeynep` dalında 244 satırlık manifest ve üç dışlama, yerelde 104 doğrulanmış ikili maske var.
+- Duhan aynı ham arşivlerle yerel kurulumu tekrarlar, önizlemeleri bağımsız inceler ve çıktılarını Zeynep'in kopyasıyla karşılaştırır. P03 ve P07 Duhan'da. P04/P05/P06 ve deney betiği Zeynep'te.
+- Ajan prompt sırası P03 ve P06 paralel → P04/P05 → P07 → P08 → P09. Test görüntüleri ve anotasyonları parametre seçimi için kullanılmaz.
 - Yeni sohbete bu planı ve son ajan/MATLAB çıktısını verin. Ajan mevcut repo dosyalarını incelemeden yeni bir aşama başlatmasın. Bu planı kökte `PROJECT_PLAN.md` adıyla saklayın; yeni ilerleme ve kesin kararlar eklendikçe iki üye aynı sürümü kullansın.
