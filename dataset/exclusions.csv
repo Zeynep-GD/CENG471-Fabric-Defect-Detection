@@ -1,0 +1,4 @@
+image_id,reason
+0018_00_01,Nonstandard filename and defect-free identity unverified
+0100_025_08,Missing annotation and no defect-free reference image for fabric 08
+0106_010_03,Source annotation is entirely black with no palette or alpha

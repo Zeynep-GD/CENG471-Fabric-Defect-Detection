@@ -1,6 +1,7 @@
 dataset/defective/
 dataset/non_defective/
 dataset/ground_truth/
+dataset/ground_truth_binary/
 
 results/calibration/
 results/figures/
