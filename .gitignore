@@ -1,0 +1,13 @@
+dataset/defective/
+dataset/non_defective/
+dataset/ground_truth/
+
+results/calibration/
+results/figures/
+results/metrics/
+
+*.asv
+*.autosave
+.DS_Store
+Thumbs.db
+.env
