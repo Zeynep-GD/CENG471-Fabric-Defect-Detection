@@ -10,7 +10,7 @@ The project will use classical MATLAB image processing to detect fabric defects,
 
 ## Current status
 
-P01 provides the shared configuration and interfaces. P02 verified 244 AFID images, with 147 in development and 97 in test, 104 local binary masks, and three documented exclusions. Duhan's independent dataset review and reproduction are pending. P03 adds shared preprocessing, a baseline detector, and mask cleanup. The shared pipeline and demo are planned for later stages.
+P01 provides the shared configuration and interfaces. P02 verified 244 AFID images, with 147 in development and 97 in test, 104 local binary masks, and three documented exclusions. Duhan's independent dataset review and reproduction are pending. P03 adds shared preprocessing, a baseline detector, and mask cleanup. P06 adds region measurements and pixel metrics. The shared pipeline and demo are planned for later stages.
 
 ## Target repository structure
 
@@ -28,8 +28,8 @@ CENG471-Fabric-Defect-Detection/
 │   ├── detectGabor.m              (future)
 │   ├── detectGLCM.m               (future)
 │   ├── postprocessMask.m
-│   ├── analyzeDefects.m           (future)
-│   ├── evaluateMetrics.m          (future)
+│   ├── analyzeDefects.m
+│   ├── evaluateMetrics.m
 │   ├── visualizeResults.m         (future)
 │   └── runDetection.m             (future)
 ├── dataset/
@@ -47,7 +47,7 @@ CENG471-Fabric-Defect-Detection/
 ├── tests/
 │   ├── testDatasetPreparation.m
 │   ├── testDetection.m
-│   └── testMetrics.m              (future)
+│   └── testMetrics.m
 ├── results/
 │   ├── calibration/               (local)
 │   ├── figures/                   (local)
@@ -261,6 +261,79 @@ end
 | `0001_000_03` | Defect-free | 243,368 | 12,437 |
 
 Counts are predicted foreground pixels. In the defect-free examples, the weave and fabric transitions produced false detections even after cleanup. The small-defect preview shows a larger predicted patch near the annotation and surrounding weave responses. The four images are a smoke test with the shared defaults. [Detailed P03 study notes](docs/zeynep_notes.md#2026-12-06--p03-preprocessing-baseline-and-morphology)
+
+## P06 area analysis and pixel metrics
+
+`stats = analyzeDefects(mask)` measures a nonempty, two-dimensional logical prediction mask. A foreground pixel can connect to the eight neighbors that touch its edges or corners. The result reports `count`, `totalAreaPx = nnz(mask)`, `areaPercent = 100 * nnz(mask) / numel(mask)`, and `regions` with `Area` and `BoundingBox`. Boxes are `[x,y,width,height]` in pixels, with integer pixel centers and half-integer outer edges. A pixel at row 2, column 3 has box `[2.5,1.5,1,1]`. An all-false mask returns zero counts and area and an empty regions struct with the same fields. Connected components describe predictions. A physical defect can split into multiple components, and neighboring defects can merge.
+
+`m = evaluateMetrics(pred, gt)` requires same-size, nonempty, two-dimensional logical masks. It counts intersections using `nnz`: TP is foreground in both masks, FP only in the prediction, FN only in the annotation, and TN in neither. The counts cover the full image. The function returns precision `TP/(TP+FP)`, recall `TP/(TP+FN)`, F1 `2*TP/(2*TP+FP+FN)`, and IoU `TP/(TP+FP+FN)`. A zero denominator gives `NaN`. F1 and IoU are zero when only one mask has foreground or two nonempty foregrounds are disjoint. On images with very small defects, background pixels can dominate accuracy even when every defect pixel is missed.
+
+### Run the P06 checks
+
+From the repository root in MATLAB, run the synthetic and regression tests. All passed in MATLAB R2026b, and `checkcode` returned no findings for the three new MATLAB files.
+
+```matlab
+addpath(fullfile(pwd,'tests'));
+testMetrics();
+testDetection();
+files = {'src/analyzeDefects.m','src/evaluateMetrics.m','tests/testMetrics.m'};
+for k = 1:numel(files)
+    assert(isempty(checkcode(files{k},'-id')));
+end
+```
+
+### Repeat the P06 development smoke test
+
+Run from the repository root with AFID in place. The block selects only `dev` rows before reading images, applies the existing cleanup once, then reads annotations for evaluation. It writes an ignored local CSV with raw and cleaned rows.
+
+```matlab
+addpath(fullfile(pwd,'src'), fullfile(pwd,'config'));
+cfg = defaultConfig();
+manifestPath = fullfile('dataset','manifest.csv');
+opts = detectImportOptions(manifestPath,'Delimiter',',');
+opts = setvartype(opts,{'image_id','image_path','mask_path','fabric_type','split'},'string');
+manifest = readtable(manifestPath,opts);
+dev = manifest(manifest.split == 'dev',:);
+ids = {'0025_019_02','0073_010_03','0001_000_02','0001_000_03'};
+stages = {'raw','cleaned'};
+report = table();
+for j = 1:numel(ids)
+    row = dev(dev.image_id == ids{j},:);
+    assert(height(row) == 1);
+    raw = imread(row.image_path);
+    I = preprocessImage(raw,cfg);
+    rawMask = detectBaseline(I,cfg);
+    cleaned = postprocessMask(rawMask,cfg);
+    gt = false(size(cleaned));
+    if row.is_defective
+        gt = imread(row.mask_path);
+    end
+    masks = {rawMask,cleaned};
+    for k = 1:numel(masks)
+        stats = analyzeDefects(masks{k});
+        m = evaluateMetrics(masks{k},gt);
+        assert(stats.totalAreaPx == m.TP + m.FP);
+        fpPercent = NaN;
+        if m.FP + m.TN > 0
+            fpPercent = 100 * m.FP / (m.FP + m.TN);
+        end
+        result = table(row.image_id,string(stages{k}),nnz(gt),stats.totalAreaPx, ...
+            stats.count,stats.areaPercent,m.TP,m.FP,m.FN,m.TN, ...
+            m.precision,m.recall,m.f1,m.iou,fpPercent,'VariableNames', ...
+            {'imageID','stage','groundTruthPx','predictedPx','componentCount','areaPercent', ...
+             'TP','FP','FN','TN','precision','recall','f1','iou','falsePositivePercent'});
+        report = [report;result];
+    end
+end
+disp(report);
+out = fullfile('results','metrics');
+if ~isfolder(out)
+    mkdir(out);
+end
+writetable(report,fullfile(out,'p06_dev_smoke.csv'));
+```
+
+See the measured results and hand-worked examples in the [P06 study notes](docs/zeynep_notes.md#2026-12-07--p06-defect-area-and-performance-metrics).
 
 ## Git workflow
 

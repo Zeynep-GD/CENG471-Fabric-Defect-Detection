@@ -103,6 +103,64 @@ Local helpers below are called inside `prepareDataset.m`. The examples illustrat
 - Four AFID development images from fabrics `02` and `03` were processed with unchanged defaults. Cleanup off returned each raw mask exactly. Under full cleanup, the numbers of raw components under 20 pixels that lost all their predicted pixels were 21,351 of 21,380 for `0025_019_02`, 43,525 of 44,307 for `0073_010_03`, 13,417 of 13,429 for `0001_000_02`, and 44,157 of 44,730 for `0001_000_03`. These counts describe the combined cleanup effect on predictions. The normal fabric and edge transitions still produced false detections. The 9-pixel example's zoom shows a predicted patch near the annotation but much larger than it. Ground truth was read after detection for comparison and preview only. [Commands and foreground counts](../README.md#repeat-the-afid-development-smoke-test)
 - Zeynep took on P03 to keep development moving. Codex assisted with the MATLAB implementation, tests, development runs, figure inspection, and documentation. [References](references.md)
 
+## 2026-12-07 — P06 defect area and performance metrics
+
+### Area analysis
+
+`analyzeDefects(mask)` takes a nonempty H-by-W logical prediction mask and returns `count`, `totalAreaPx`, `areaPercent`, and `regions`. A `true` pixel is predicted defective. Four-connectivity follows shared edges. Eight-connectivity also follows shared corners, so two diagonal foreground pixels form one component. The output describes connected predictions. A single physical defect can produce several components, and one component can cover several defects.
+
+For each component, `regionprops` reports its foreground pixel count and the smallest enclosing rectangle. MATLAB writes the rectangle as `[x,y,width,height]` with `x` measured across columns and `y` down rows. Pixel centers have integer coordinates and the top-left box edge is half a pixel before the first occupied column and row. A hole stays excluded from the area even when it is inside the box. Total area is the number of true pixels and percentage is `100 * totalAreaPx / numel(mask)`. No physical scale is available. An all-false mask gives zero count and area with an empty struct array that still has `Area` and `BoundingBox` fields. An all-true nonempty mask gives one component and 100% area.
+
+**Hand calculation** — In a 4 × 5 mask, place a 2 × 2 component at rows 2–3 and columns 3–4. The result is one component, 4 foreground pixels, `100 * 4 / 20 = 20%` area, and bounding box `[2.5 1.5 2 2]`.
+
+### Performance metrics
+
+`evaluateMetrics(pred, gt)` compares same-size, nonempty, H-by-W logical masks directly. It counts TP with `nnz(pred & gt)`, FP with `nnz(pred & ~gt)`, FN with `nnz(~pred & gt)`, and TN with `nnz(~pred & ~gt)`. These represent correct foreground, extra foreground, missed foreground, and correct background respectively. The four counts must sum to the image pixel count.
+
+| Metric | Formula | Undefined when |
+| --- | --- | --- |
+| Precision | `TP / (TP + FP)` | Prediction has no foreground. |
+| Recall | `TP / (TP + FN)` | Ground truth has no foreground. |
+| F1 | `2*TP / (2*TP + FP + FN)` | Both masks have no foreground. |
+| IoU | `TP / (TP + FP + FN)` | Both masks have no foreground. |
+
+Undefined values are `NaN`. F1 and IoU are zero when only one mask has foreground or when both foregrounds are present but disjoint. A high pixel accuracy can hide complete misses. For example, predicting all background in a 1,048,576-pixel image with nine annotated pixels still gives over 99.999% accuracy with zero recall. Predicted and ground truth masks are compared at their existing dimensions with no cleanup or cropping in the metric function.
+
+**Hand calculation** — In the 4 × 4 synthetic example, the annotation is true at `(row,column)` coordinates `(1,1)`, `(1,2)`, and `(2,1)`. The prediction is true at `(1,1)`, `(1,2)`, and `(2,2)`. The intersection is two pixels and there is one unmatched pixel in each mask. This gives `TP=2, FP=1, FN=1, TN=12`, precision and recall `2/3`, F1 `4/6`, and IoU `2/4`.
+
+### MATLAB functions used in P06
+
+| Function | Input, output, and reason | Example and limitation |
+| --- | --- | --- |
+| `bwconncomp` | Takes a logical foreground image and a connectivity value. Returns a structure containing the component count and indices. | `CC = bwconncomp(mask,8)`. Connectivity can change the count and does not tell which regions are physical defects. |
+| `regionprops` | Takes the connected-component structure and the requested property names. Returns area and bounding box for each component. | `regions = regionprops(CC,'Area','BoundingBox')`. The rectangle can contain background or holes. |
+| `nnz` | Takes an array and returns its nonzero count. On a logical array, it counts true values. | `nnz(pred & gt)` counts the intersection. The count discards spatial position. |
+| `numel` | Takes an array and returns the total number of elements. Used for area percentage and the confusion count check. | `numel(false(4,5))` is 20. It includes both foreground and background. |
+| `logical`, `islogical` | The former converts values into a logical array for synthetic fixtures. The latter returns a scalar type check without changing input. | `islogical(logical([0 1]))` is true. Conversion treats nonzero values as true, so production inputs are checked through `validateattributes` and require logical type. |
+| `isequal`, `size` | Compare dimensions or exact expected values. `size` returns dimension lengths and `isequal` returns a Boolean. | `isequal(size(pred),size(gt))` checks shape, which alone cannot establish spatial alignment. |
+| `isnan` | Takes numeric values and returns a logical mask of NaN positions, used in tests for undefined ratios. | `isnan([NaN 0])` returns `[true false]`. NaN must be checked explicitly. |
+| `assert` | Takes a Boolean condition and raises an error when it fails. Used for hand-calculated expectations and count conservation. | `assert(TP+FP+FN+TN == numel(gt))`. A passing assertion covers only the property tested. |
+| `validateattributes`, `full` | Validate the class and required shape before processing. `full` makes sparse logical storage dense for connected-component analysis. | `validateattributes(mask,{'logical'},{'2d','nonempty'})`. A dense mask can require more memory. A correctly typed mask can still encode a poor prediction. |
+
+### Verification and development-only results
+
+MATLAB R2026b returned zero `checkcode` findings on both P06 sources and `testMetrics.m`. Synthetic area and metric checks passed, including bounding boxes, holes, diagonal connectivity, exact and disjoint overlaps, empty foreground, and invalid shape or type. The existing `testDetection()` preprocessing, baseline, and morphology checks also passed. Repeating the development run yielded a byte-identical CSV. The configuration, dataset CSVs, and image and mask inventory hashes matched before and after verification.
+
+| Image | Stage | GT px | Pred. px | Components | Area % | TP | FP | FN | TN | Precision | Recall | F1 | IoU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `0025_019_02` | Raw | 9 | 141746 | 21999 | 13.518 | 9 | 141737 | 0 | 906830 | 0.0000635 | 1 | 0.0001270 | 0.0000635 |
+| `0025_019_02` | Cleaned | 9 | 16650 | 36 | 1.588 | 9 | 16641 | 0 | 1031926 | 0.0005405 | 1 | 0.0010805 | 0.0005405 |
+| `0073_010_03` | Raw | 4796 | 255534 | 44348 | 24.370 | 1242 | 254292 | 3554 | 789488 | 0.0048604 | 0.2589658 | 0.0095417 | 0.0047937 |
+| `0073_010_03` | Cleaned | 4796 | 14928 | 275 | 1.424 | 33 | 14895 | 4763 | 1028885 | 0.0022106 | 0.0068807 | 0.0033462 | 0.0016759 |
+| `0001_000_02` | Raw | 0 | 43058 | 13441 | 4.106 | 0 | 43058 | 0 | 1005518 | 0 | NaN | 0 | 0 |
+| `0001_000_02` | Cleaned | 0 | 7749 | 5 | 0.739 | 0 | 7749 | 0 | 1040827 | 0 | NaN | 0 | 0 |
+| `0001_000_03` | Raw | 0 | 243368 | 44748 | 23.209 | 0 | 243368 | 0 | 805208 | 0 | NaN | 0 | 0 |
+| `0001_000_03` | Cleaned | 0 | 12437 | 185 | 1.186 | 0 | 12437 | 0 | 1036139 | 0 | NaN | 0 | 0 |
+
+On the nine-pixel example, cleanup retains all nine annotated pixels but leaves 16,641 false positives. On `0073_010_03`, it cuts false positives and reduces true positives from 1,242 to 33. Both normal images retain false positives, consistent with the weave and fabric/background transition responses seen in P03. Their recall is undefined because neither image has annotated foreground. These measurements cover four development images with unchanged defaults and full-frame evaluation. [Reproduction commands](../README.md#repeat-the-p06-development-smoke-test)
+
+The smallest positive source annotation has nine foreground pixels and 17 source annotations have fewer than 20. Opening and minimum-area filtering can remove genuine small regions. Fabric `05` has no defective held-out test sample. Future detector comparisons should apply the same evaluation policy across methods.
+
 ## Entry template
 
 - Date and topic
