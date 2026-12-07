@@ -10,7 +10,7 @@ The project will use classical MATLAB image processing to detect fabric defects,
 
 ## Current status
 
-P01 provides the shared configuration and interfaces. P02 verified 244 AFID images, with 147 in development and 97 in test, 104 local binary masks, and three documented exclusions. Duhan's independent dataset review and reproduction are pending. P03 adds shared preprocessing, a baseline detector, and mask cleanup. P06 adds region measurements and pixel metrics. The shared pipeline and demo are planned for later stages.
+P01 provides the shared configuration and interfaces. P02 verified 244 AFID images, with 147 in development and 97 in test, 104 local binary masks, and three documented exclusions. Duhan's independent dataset review and reproduction are pending. P03 adds shared preprocessing, a baseline detector, and mask cleanup. P06 adds region measurements and pixel metrics. P04 adds Gabor texture detection and per-fabric calibration. The shared pipeline and demo are planned for later stages.
 
 ## Target repository structure
 
@@ -25,7 +25,8 @@ CENG471-Fabric-Defect-Detection/
 ├── src/
 │   ├── preprocessImage.m
 │   ├── detectBaseline.m
-│   ├── detectGabor.m              (future)
+│   ├── extractGaborFeatures.m
+│   ├── detectGabor.m
 │   ├── detectGLCM.m               (future)
 │   ├── postprocessMask.m
 │   ├── analyzeDefects.m
@@ -42,11 +43,13 @@ CENG471-Fabric-Defect-Detection/
 │   └── ground_truth_binary/       (local, generated)
 ├── experiments/
 │   ├── prepareDataset.m
+│   ├── calibrateGabor.m
 │   ├── calibrateTexture.m         (future)
 │   └── runExperiments.m           (future)
 ├── tests/
 │   ├── testDatasetPreparation.m
 │   ├── testDetection.m
+│   ├── testGabor.m
 │   └── testMetrics.m
 ├── results/
 │   ├── calibration/               (local)
@@ -334,6 +337,170 @@ writetable(report,fullfile(out,'p06_dev_smoke.csv'));
 ```
 
 See the measured results and hand-worked examples in the [P06 study notes](docs/zeynep_notes.md#2026-12-07--p06-defect-area-and-performance-metrics).
+
+## P04 Gabor detection and calibration
+
+`features = extractGaborFeatures(I,cfg)` returns H-by-W Gabor magnitudes for each filter on a preprocessed grayscale image. The 12 default channels use wavelengths 4, 8, and 16 pixels within each successive orientation 0°, 45°, 90°, and 135°. Each orientation is the direction of intensity variation across the stripes. MATLAB R2026b extends edges by replication for frequency-domain Gabor filtering and returns the original dimensions. Magnitudes stay on their original filter scales.
+
+`gaborReference = calibrateGabor(cfg)` pools magnitude means and population standard deviations by channel and fabric using only normal development images. The local MAT-file stores the variable `gaborReference`. Each element has `fabricType` and a nested `gabor` with the following fields.
+
+| `ref.gabor` field | Meaning |
+| --- | --- |
+| `mean`, `std` | Row vectors of normal magnitude means and population standard deviations. |
+| `wavelengthsPx`, `orientationsDeg` | Configured filter settings as row vectors. |
+| `filterPairs` | One `[wavelengthPx,orientationDeg]` row per feature channel. |
+| `referenceImageIds`, `referenceImageCount`, `pixelCount` | Normal development provenance, number of images, and pooled pixels per channel. |
+| `preprocessing` | Settings from `cfg.preprocessing` used to build the reference. |
+
+`[mask,score] = detectGabor(I,cfg,ref)` accepts the matching fabric element and checks the reference channel order, settings, and statistics. It computes the RMS of the 12 absolute standardized magnitude deviations, using `max(std,1e-6)` as the denominator, and flags pixels with `score > 3` under the default settings. Apply `postprocessMask` separately, once per prediction. This method-specific format leaves room for a separate `ref.glcm` in future integration. Select the fabric at the call site.
+
+### Run calibration and tests
+
+```matlab
+addpath(fullfile(pwd,'config'),fullfile(pwd,'experiments'),fullfile(pwd,'tests'));
+cfg = defaultConfig();
+gaborReference = calibrateGabor(cfg);
+testGabor();
+testMetrics();
+testDetection();
+files = {'src/extractGaborFeatures.m','src/detectGabor.m', ...
+    'experiments/calibrateGabor.m','tests/testGabor.m'};
+for k = 1:numel(files)
+    assert(isempty(checkcode(files{k},'-id')));
+end
+```
+
+### Repeat the P04 development comparison
+
+Run this block after calibration from the repository root. Both detectors share the same preprocessing and cleanup configuration. Runtime includes preprocessing, detection, the applicable cleanup, and area analysis. Disk access, metrics, repeated extraction for illustration, and plotting are outside the timed interval. The normal examples were also used in the reference, so their scores cannot estimate performance on unseen images.
+
+<details>
+<summary>MATLAB commands for the comparison CSV and figures</summary>
+
+```matlab
+addpath(fullfile(pwd,'src'),fullfile(pwd,'config'));
+cfg = defaultConfig();
+saved = load(fullfile('results','calibration','gaborReference.mat'),'gaborReference');
+manifestPath = fullfile('dataset','manifest.csv');
+opts = detectImportOptions(manifestPath,'Delimiter',',');
+opts = setvartype(opts,{'image_id','image_path','mask_path','fabric_type','split'},'string');
+manifest = readtable(manifestPath,opts);
+dev = manifest(manifest.split == 'dev',:);
+ids = {'0025_019_02','0073_010_03','0001_000_02','0001_000_03'};
+methods = {'baseline','gabor'};
+stages = {'raw','cleaned'};
+report = table();
+figureDir = fullfile('results','figures','p04_gabor');
+if ~isfolder(figureDir)
+    mkdir(figureDir);
+end
+for j = 1:numel(ids)
+    row = dev(dev.image_id == ids{j},:);
+    assert(height(row) == 1);
+    ref = saved.gaborReference([saved.gaborReference.fabricType] == row.fabric_type);
+    assert(isscalar(ref));
+    raw = imread(row.image_path);
+    timer = tic;
+    I = preprocessImage(raw,cfg);
+    prepSec = toc(timer);
+    predictions = cell(2,2);
+    elapsed = zeros(2,2);
+    for d = 1:numel(methods)
+        timer = tic;
+        if d == 1
+            rawMask = detectBaseline(I,cfg);
+        else
+            [rawMask,score] = detectGabor(I,cfg,ref);
+        end
+        elapsed(d,1) = prepSec + toc(timer);
+        timer = tic;
+        cleaned = postprocessMask(rawMask,cfg);
+        elapsed(d,2) = elapsed(d,1) + toc(timer);
+        predictions(d,:) = {rawMask,cleaned};
+    end
+    gt = false(size(I));
+    if row.is_defective
+        gt = imread(row.mask_path);
+    end
+    for d = 1:numel(methods)
+        for k = 1:numel(stages)
+            mask = predictions{d,k};
+            assert(islogical(mask) && isequal(size(mask),size(I),size(gt)));
+            timer = tic;
+            stats = analyzeDefects(mask);
+            runtimeSec = elapsed(d,k) + toc(timer);
+            m = evaluateMetrics(mask,gt);
+            result = table(row.image_id,row.fabric_type,string(methods{d}),string(stages{k}), ...
+                nnz(gt),stats.totalAreaPx,stats.count,stats.areaPercent,m.TP,m.FP,m.FN,m.TN, ...
+                m.precision,m.recall,m.f1,m.iou,runtimeSec,'VariableNames', ...
+                {'imageID','fabricType','method','stage','groundTruthPx','predictedPx', ...
+                 'componentCount','areaPercent','TP','FP','FN','TN','precision','recall','f1','iou','runtimeSec'});
+            report = [report;result];
+        end
+    end
+
+    % Recompute only for displaying filter planes, outside the timing.
+    features = extractGaborFeatures(I,cfg);
+    assert(isequal(size(score),size(I)) && all(isfinite(score(:))));
+    panels = {raw,I,features(:,:,2),features(:,:,8),score,predictions{2,1},predictions{2,2},gt,raw};
+    headings = {'Original','Preprocessed','Magnitude: 8 px, 0 deg','Magnitude: 8 px, 90 deg', ...
+        'RMS anomaly score','Gabor raw mask','Gabor cleaned mask','Development ground truth','Cleaned mask overlay'};
+    for view = 1:(1 + row.is_defective)
+        fig = figure('Visible','off','Color','white','Position',[30 30 1450 1150]);
+        if view == 1
+            layout = tiledlayout(fig,9,1,'TileSpacing','compact','Padding','compact');
+            suffix = '_dev.png';
+        else
+            layout = tiledlayout(fig,3,3,'TileSpacing','compact','Padding','compact');
+            suffix = '_dev_detail.png';
+            [rr,cc] = find(gt);
+            [~,order] = sort(cc);
+            center = order(ceil(numel(order)/2));
+            xx = [max(0.5,cc(center)-60) min(size(I,2)+0.5,cc(center)+60)];
+            yy = [max(0.5,rr(center)-45) min(size(I,1)+0.5,rr(center)+45)];
+        end
+        title(layout,sprintf('%s | Gabor | fabric %s | development',row.image_id,row.fabric_type),'Interpreter','none');
+        for k = 1:numel(panels)
+            ax = nexttile(layout);
+            imagesc(ax,panels{k});
+            axis(ax,'image','off');
+            colormap(ax,gray(256));
+            if k == 1 || k == 9
+                clim(ax,[0 255]);
+            elseif any(k == [2 6 7 8])
+                clim(ax,[0 1]);
+            else
+                colormap(ax,parula(256));
+                if view == 2
+                    colorbar(ax);
+                end
+            end
+            if k == 9
+                hold(ax,'on');
+                red = cat(3,ones(size(I)),zeros(size(I)),zeros(size(I)));
+                image(ax,red,'AlphaData',0.48*double(predictions{2,2}));
+            end
+            if view == 2
+                xlim(ax,xx);
+                ylim(ax,yy);
+            end
+            title(ax,headings{k});
+        end
+        exportgraphics(layout,fullfile(figureDir,[ids{j} suffix]),'Resolution',120);
+        close(fig);
+    end
+end
+metricDir = fullfile('results','metrics');
+if ~isfolder(metricDir)
+    mkdir(metricDir);
+end
+writetable(report,fullfile(metricDir,'p04_dev_smoke.csv'));
+disp(report(:,{'imageID','method','stage','predictedPx','TP','FP','FN','f1','iou','runtimeSec'}));
+```
+
+</details>
+
+Results are stored locally in `results/metrics/p04_dev_smoke.csv` and `results/figures/p04_gabor/`. The detail views change only plot limits after detection. [Calibration measurements and study notes](docs/zeynep_notes.md#2026-12-07--p04-gabor-texture-detection)
 
 ## Git workflow
 

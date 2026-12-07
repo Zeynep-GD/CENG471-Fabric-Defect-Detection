@@ -161,6 +161,68 @@ On the nine-pixel example, cleanup retains all nine annotated pixels but leaves 
 
 The smallest positive source annotation has nine foreground pixels and 17 source annotations have fewer than 20. Opening and minimum-area filtering can remove genuine small regions. Fabric `05` has no defective held-out test sample. Future detector comparisons should apply the same evaluation policy across methods.
 
+## 2026-12-07 — P04 Gabor texture detection
+
+### Filter and score mathematics
+
+A Gabor filter is a localized sinusoid. Wavelength `lambda` is the number of pixels per cycle. Spatial frequency is its reciprocal, `1/lambda` cycles per pixel. For image coordinates `x` right and `y` down, MATLAB's rotated coordinates are `u = x*cos(theta) - y*sin(theta)` and `v = x*sin(theta) + y*cos(theta)`. The orientation `theta` follows the direction of variation across the stripes. At 0°, intensity varies along x and the stripes are vertical. The visible stripes run perpendicular to this direction.
+
+The Gaussian envelope `E = exp(-0.5*((u/sigmaU)^2 + (v/sigmaV)^2))` weights the neighborhood around the filter center. The real and imaginary kernels are `E*cos(2*pi*u/lambda + phi)` and `E*sin(2*pi*u/lambda + phi)`, with `phi = 0` in this filter. MATLAB uses a one-octave frequency bandwidth and an envelope aspect ratio of 0.5 here. For bandwidth `b`, `sigmaU = (lambda/pi)*sqrt(log(2)/2)*(2^b+1)/(2^b-1)`. The other spread is `sigmaV = sigmaU/0.5`. Filtering gives two quadrature responses, whose magnitude `sqrt(realResponse^2 + imaginaryResponse^2)` measures local texture strength with reduced dependence on phase. `imgaborfilt` returns the magnitude directly. On the installed MATLAB R2026b the filter extends the nearest border values, filters in the frequency domain, then returns the slice at the input size. [Gabor filter parameters](https://www.mathworks.com/help/images/ref/gabor.html) · [Magnitude and phase responses](https://www.mathworks.com/help/images/ref/imgaborfilt.html)
+
+The 12 planes use wavelengths `4, 8, 16` inside each ascending orientation `0, 45, 90, 135`. For example, channel 2 is `[8,0]` and channel 8 is `[8,90]`. Calibration and detection both use `extractGaborFeatures` with the same preprocessing. Magnitudes retain their filter scales.
+
+For a fabric and a channel, normal development pixels contribute `sum(x)`, `sum(x.^2)`, and `N`. The algorithm holds one image's feature stack at a time and calculates `mu = sum(x)/N` and population `sigma = sqrt(max(sum(x.^2)/N - mu^2,0))`. The maximum with zero protects against negative variance from roundoff. Every original image pixel contributes, including the background if it occurs in a reference image.
+
+`detectGabor` checks the reference channel count, settings, order, and preprocessing before comparing each pixel and channel to normal texture. It uses `Z = abs(F-mu)/max(sigma,1e-6)`, then `score = sqrt(sum(Z.^2)/K)` across the K channels. Combining these deviations lets several orientation and wavelength responses contribute to a single score. The RMS is a project-specific score with no standard-normal interpretation. The provisional mask threshold is strictly `score > 3`. The shared morphology is applied once outside this function.
+
+**Hand calculation** — Given two channel magnitudes `[5,8]`, normal means `[2,4]`, and deviations `[2,2]`, the standardized magnitudes are 1.5 and 2. RMS is `sqrt((1.5^2 + 2^2)/2) ≈ 1.768`, below 3. For zero and near-zero standard deviations the numerical floor is 0.000001 in magnitude units. It is independent of the score threshold.
+
+### Reference and validation
+
+The method-specific MAT-file variable is `gaborReference`. Each element has a textual `fabricType` and a nested `gabor` with `mean`, `std`, `wavelengthsPx`, `orientationsDeg`, `filterPairs`, `referenceImageIds`, `referenceImageCount`, `pixelCount`, and `preprocessing`. Select one fabric element before calling `detectGabor`. This layout lets Duhan develop a separate GLCM reference field and coordinate on the shared fabric key and development-only provenance. [Reference field details](../README.md#p04-gabor-detection-and-calibration)
+
+Two real MATLAB R2026b calibration runs took **78.356 s** and **76.923 s** from function entry through MAT-file save, including image reads. The loaded numeric values and provenance matched exactly. The seven fabrics each contributed 12 normal development images, totaling 84, and every provenance ID matched the normal development manifest subset. Each channel pooled 12,582,912 pixels per fabric. All 84 channel pairs of mean and standard deviation were finite, with no standard deviation at or below the numerical floor.
+
+| Fabric | Mean range across 12 channels | Population standard deviation range |
+| --- | ---: | ---: |
+| `00` | 0.227023–2.630623 | 0.113742–4.320611 |
+| `01` | 0.113322–3.012635 | 0.063986–3.548476 |
+| `02` | 0.105176–2.597773 | 0.055168–2.836726 |
+| `03` | 0.243105–2.808900 | 0.121161–4.129710 |
+| `04` | 0.145329–3.319351 | 0.094549–5.730408 |
+| `05` | 0.113734–2.728483 | 0.073147–2.888041 |
+| `06` | 0.090299–6.794206 | 0.050472–4.674113 |
+
+A 256 × 4096 × 12 double magnitude stack occupies 96 MiB. Frequency-domain work arrays use additional memory. Per-image processing prevents a stack from all 84 images being held at once. MATLAB Code Analyzer returned zero findings on the four P04 files. `testGabor()`, `testMetrics()`, and `testDetection()` passed. The Gabor tests covered orientation, channel ordering, flat responses, shape, hand-calculated RMS, zero and near-zero variance, configuration compatibility, and the response to a synthetic disruption. A separate fixture checked pooled statistics, repeated calibration, fabric separation, missing data, and filtering out test and defective rows whose image paths deliberately did not exist.
+
+### Development comparison
+
+| Image | GT px | Baseline TP / FP raw → clean | Gabor TP / FP raw → clean |
+| --- | ---: | --- | --- |
+| `0025_019_02` | 9 | 9 / 141,737 → 9 / 16,641 | 0 / 65,710 → 0 / 64,090 |
+| `0073_010_03` | 4,796 | 1,242 / 254,292 → 33 / 14,895 | 0 / 4,593 → 0 / 4,450 |
+| `0001_000_02` | 0 | 0 / 43,058 → 0 / 7,749 | 0 / 6,493 → 0 / 6,440 |
+| `0001_000_03` | 0 | 0 / 243,368 → 0 / 12,437 | 0 / 5,366 → 0 / 5,298 |
+
+Gabor missed both annotated defects already in the raw masks. Morphology removed some Gabor false positives and did not cause those misses. On the two normal images, Gabor marked fewer pixels than baseline. Those normal images participated in calibration, limiting the interpretation to this functional check. The plots show a strong response at the fabric/background transition in `0073_010_03` and edge responses near the nine-pixel example. The ignored CSV contains 16 method/stage rows with counts, areas, metrics, and runtime. Gabor's cleaned path took about 0.94–1.04 s per example and baseline's about 0.03–0.13 s. These elapsed times include area analysis, so a fragmented raw mask can take longer to measure than its cleaned counterpart.
+
+Gabor depends on illumination, weave, filter wavelength and direction, and a correctly matched fabric reference. A full-image reference can include background. The filter envelope can spread responses around small or thin defects, and shared cleanup can remove small predictions. The full frame and provisional settings were retained. Fabric `05` has no defective test example, source roll IDs are unavailable, and pixel accuracy can hide small-defect misses. [Reproduction commands](../README.md#repeat-the-p04-development-comparison)
+
+### MATLAB functions used in P04
+
+| Function | Input, output, and reason | Example and limitation |
+| --- | --- | --- |
+| `gabor`, `imgaborfilt` | Construct wavelength/orientation filters and return magnitude planes when applied to gray pixels. | `mag = imgaborfilt(I,gabor(8,0))`. One filter responds strongly only to a range of frequencies and directions. |
+| `ndgrid`, `sortrows`, `reshape` | Make parameter combinations, order filters by orientation and wavelength, and shape configuration vectors or test planes without changing element order. | `[w,o] = ndgrid([4 8],[0 90])` gives four pairs. Reordering channels without changing reference statistics would compare the wrong filters. |
+| `sum`, `mean`, `std` | Sum image samples for pooled moments. The test fixture also computes sample-array means and population deviations. | `std([0 4],1)` is 2. Dividing by the number of images would weight unequal image sizes differently from pooling pixels. |
+| `abs`, `max`, `sqrt` | Calculate a deviation magnitude, apply a denominator floor or variance bound, and recover standard deviation or RMS. | `sqrt(mean([1.5 2].^2))` gives about 1.768. A floor prevents division by zero but does not validate the model. |
+| `zeros`, `size` | Allocate double accumulators, and get image dimensions for the score map. | `zeros(size(I))` starts one H-by-W array. Keeping all filter planes costs more than one such array. |
+| `save`, `load` | Write the named reference struct to a MAT-file and restore it for use by the detector. | `S = load(file,'gaborReference')`. Loading a file alone does not verify its channel order. |
+| `tic`, `toc` | Return a timer handle and elapsed seconds for calibration or detection stages. | `timer = tic; elapsed = toc(timer);` includes work between the two calls. Warmup and machine load can affect times. |
+| `assert`, `validateattributes` | Fail on unmet test expectations or invalid numeric types, sizes, or ranges. | `assert(islogical(mask))` checks the output type. Passing a contract check does not establish detection quality. |
+
+Zeynep specified P04 and its calibration constraints. Codex assisted with implementation, source verification, tests, runs, figure inspection, and documentation. [References](references.md)
+
 ## Entry template
 
 - Date and topic
