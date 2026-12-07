@@ -26,18 +26,30 @@ validateattributes(texture.std, {'numeric'}, attributes, mfilename, 'ref.gabor.s
 threshold = cfg.gabor.scoreThreshold;
 validateattributes(threshold, {'numeric'}, {'scalar','real','finite','nonnegative'}, mfilename, 'scoreThreshold');
 
-features = extractGaborFeatures(I, cfg);
-% The floor stabilizes constant or nearly constant reference channels.
-stdFloor = 1e-6;
-scale = max(double(texture.std), stdFloor);
-sumSquared = zeros(size(I));
-for k = 1:channelCount
-    deviation = abs(features(:,:,k) - double(texture.mean(k))) / scale(k);
-    sumSquared = sumSquared + deviation.^2;
+useROI = false;
+if isfield(cfg.gabor,'useFabricROI')
+    useROI = cfg.gabor.useFabricROI;
+    validateattributes(useROI,{'logical'},{'scalar'},mfilename,'useFabricROI');
 end
-score = sqrt(sumSquared / channelCount);
-if any(~isfinite(score(:)))
-    error('detectGabor:NonfiniteScore', 'The reference statistics produce a nonfinite anomaly score.');
+expectedPolicy = "full-image";
+if useROI
+    expectedPolicy = "edge-plateau-v1";
 end
+policy = "full-image"; % The original P04 reference has no policy field.
+if isfield(texture,'roiPolicy')
+    policy = string(texture.roiPolicy);
+end
+if ~isequal(policy,expectedPolicy)
+    error('detectGabor:IncompatibleROI','Reference calibration and detector ROI policies differ.');
+end
+aggregation = 'rms';
+if isfield(cfg.gabor,'scoreAggregation')
+    aggregation = cfg.gabor.scoreAggregation;
+end
+features = extractGaborFeatures(I,cfg);
+score = gaborAnomalyScore(features,texture,aggregation);
 mask = score > threshold;
+if useROI
+    mask = mask & detectFabricROI(I,cfg);
+end
 end

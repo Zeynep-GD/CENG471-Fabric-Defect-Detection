@@ -1,37 +1,49 @@
-# CENG471 | ID17 — Güncel proje planı ve ekip devir belgesi
+# CENG471 | ID17 — Proje planı ve ekip devir belgesi
 
 **Fabric Defect Detection and Area Analysis Using Classical Image Processing Techniques**  
-Zeynep Gerçekdoğan ve Duhan Demir · 6 Aralık 2026, gün sonu · Revizyon 3  
+Zeynep Gerçekdoğan ve Duhan Demir · 7 Aralık 2026, gün sonu · Revizyon 4  
 **Teslim: 17 Aralık 2026 | Ekip içi hedef: 16 Aralık**
 
-Bu belge hem günün çalışma kaydı hem de Duhan'ın projeye katılım kılavuzudur. Önceki planın güncel olmayan durum ve görev dağılımlarının yerine geçer. Repo kökünde `PROJECT_PLAN.md` olarak tutulması önerilir. Yeni bir AI sohbeti veya kodlama ajanı için başlangıç bağlamıdır; gerçek repo durumu her zaman ayrıca incelenmelidir.
+Bu belge V3'ün yerine geçer. Repo kökünde `PROJECT_PLAN.md` olarak saklanır. Duhan ve kodlama ajanları için güncel başlangıç bağlamıdır. Önce gerçek repo/branch durumunu kontrol edin; bu plan tek başına bir commit veya test kanıtı değildir.
 
-## 1. Bugünün özeti ve güncel durum
+## 1. İlerleme ve gün sonu özeti
 
-**Proje hedefi:** MATLAB ile klasik görüntü işleme kullanarak kumaş kusurlarını tespit etmek, aynı boyutta binary maske üretmek, kusurun konumunu ve alanını hesaplamak, baseline/Gabor/GLCM yöntemlerini gerçek anotasyonlarla karşılaştırmak. Öncelik çalışan uygulama; GUI, hibrit yöntem ve otomatik kusur türü sınıflandırması zorunlu değil.
+**Hedef:** MATLAB ile klasik görüntü işleme; kumaş kusur maskesi, konum ve alan analizi, baseline/Gabor/GLCM karşılaştırması. Öncelik çalışan ve açıklanabilir proje; GUI, hibrit ve otomatik kusur türü sınıflandırması kapsam dışı.
 
-| Paket | Bugün yapılanlar | Durum |
+| Paket | Gerçekleşen iş | Durum |
 |---|---|---|
-| GitHub | Repo açıldı, Duhan davet edildi, Zeynep klonladı; `zeynep` ve `duhan` dalları oluşturulduğu bildirildi. | Duhan erişimi ve uzak dal/push/merge kontrolü gerekli. |
-| P01 | Klasör yapısı, `.gitignore`, README, ortak config ve ekip notları oluşturuldu. | Tamamlandı; P01 commit edildiği bildirildi. |
-| P02 | AFID dosyaları okundu, isim, boyut ve maske eşleşmesi kontrol edildi. İlk denetim 104 sorun buldu. | Tamamlandı. |
-| P02-R | Gri/alpha maske yorumu, çoklu maskeler, istisnalar, denetim görselleri ve sentetik testler hazırlandı. | Tamamlandı. |
-| P02-FINAL | 104 binary maske, 244 satırlık manifest, sabit ayrım ve koruma kontrolleri tamamlandı; belgeler güncellendi. | Zeynep'te teknik olarak tamamlandı. Duhan çapraz kontrolü bekliyor. |
-| P03 | Ön işleme, yerel ortalama farkına dayalı baseline ve morfolojik temizlik yazıldı; sentetik testler ve 4 dev örneği çalıştırıldı. | İşlevsel olarak tamamlandı. |
-| P03 manuel demo | Altı aşamalı MATLAB figürü çalıştı; sınır yanlış tespiti ve gerçek kusurun kaçırılması gözlendi. | Çalıştırma başarılı; doğruluk henüz ölçülmedi. |
+| GitHub | Repo, davet, Zeynep klonu ve kişisel branch'ler. | Uzak dal, commit/push/merge ve Duhan erişimi teyit edilmeli. |
+| P01 (6 Aralık) | Altyapı, config, README, ignore, notlar. | Hazır. |
+| P02 / R / FINAL (6 Aralık) | Veri denetimi, maskeler, dışlamalar, 244 satır, 147/97 ayrımı. | Zeynep'te hazır; Duhan bağımsız doğrulaması bekliyor. |
+| P03 (6 Aralık) | Ön işleme, baseline, morfoloji ve manuel demo. | İşlevsel olarak hazır; performans sınırlı. |
+| P06 (7 Aralık) | Alan, kutu, piksel metrikleri; otomatik ve manuel test. | İşlevsel olarak hazır. |
+| P04 (7 Aralık) | 12 Gabor kanalı, 84 normal dev ile kalibrasyon, test ve manuel demo. | İlk sürüm hazır; tespit performansı düşük. |
+| P04-R (7 Aralık) | ROI, kalibrasyon, skor/parametre deneyleri ve regresyon. | İsteğe bağlı revize sürüm hazır; nihai seçim yapılmadı. |
+| P05 / P07 | GLCM ve ana uygulama. | Duhan; güncel repo durumu bilinmiyor. |
+| P08 / P09 | Nihai deneyler, rapor, sunum, teknik rehber. | Bekliyor. |
 
-**Kanıtın kapsamı:** P02 kaynak dosyaları, CSV'ler ve dokuz önizleme sohbet içinde incelendi; manifest dağılımı ayrıca CSV üzerinden hesaplandı. P02-FINAL ve P03'ün MATLAB sonuçları Zeynep'in paylaştığı terminal/Codex çıktılarıdır. P03 kaynak kodlarının tamamı burada ayrıca incelenmedi. Ham veri ve tüm üretilmiş maskeler burada bağımsız MATLAB ile yeniden çalıştırılmadı. Duhan'ın görsel onayı, yerel testleri ve tüm son commit/push/merge durumları henüz doğrulanmış değildir.
+**Kanıt sınırı:** V3'te P02 kaynakları, CSV'ler ve QC görselleri incelendi. P06/P04/P04-R için bu belge Zeynep'in aktardığı Codex raporları, terminal sonuçları ve P04 manuel görsellerine dayanıyor. Yeni kaynak kodları ve P04-R deney CSV'leri bağımsız olarak incelenmedi, burada MATLAB çalıştırılmadı. Duhan'ın gerçek ilerlemesi ve Git durumu teyit edilmeli. Tespit performansı işlevsel test başarısından farklıdır.
 
-**Gün sonu kontrol noktası:** Yeni algoritma geliştirmeden önce GitHub Desktop'ta `zeynep` dalında P01–P03 kodlarının, güncel manifestin ve belgelerin gerçekten commit/push edildiğini kontrol edin. P03 için önerilen commit: `Implement P03 preprocessing, baseline detection, and mask cleanup`. Geçici `demoP03.m` teslim koduna dahil edilmek zorunda değil. Duhan ortak altyapıyı aldıktan sonra P05 ve P07 geliştirmesine geçecek; Zeynep P06 ve P04 ile devam edecek (önerilen yeni dağılım, bölüm 6).
+### Bugünkü commit kontrolü
+
+| Paket | Önerilen commit mesajı |
+|---|---|
+| P06 | `Implement P06 defect area analysis and pixel metrics` |
+| P04 | `Implement P04 Gabor detection and fabric-specific calibration` |
+| P04-R | `Revise Gabor scoring and validate fabric ROI on development data` |
+| V4 | `Update project plan and team handover after Gabor revision` |
+
+Önce GitHub Desktop Changes ekranında yalnız ilgili kod ve belgeleri kontrol et. Daha önce atılmış commitleri tekrar atma. P04-R commit öncesi beş test grubunu tekrar çalıştırmak isteğe bağlı son yerel kontroldür; raporda geçtikleri bildirildi. Ham ve binary PNG, MAT, sonuç CSV/figür, ZIP ve geçici demolar commit edilmez. Manifest ve exclusions CSV ise takip edilir. V4 MD'yi repo kökünde PROJECT_PLAN.md olarak kaydet, commit ve Push origin yap. Duhan ile PR/merge'i koordine et.
+
 
 ## 2. Duhan'ın ilk yapacağı işler — GitHub Desktop
 
 1. GitHub davetini kabul et; private repo sayfasını açabildiğini doğrula. Repo adı `CENG471-Fabric-Defect-Detection`.
 2. GitHub Desktop → File → Clone repository üzerinden repo'yu kendi bilgisayarına klonla (zaten klonluysa tekrar etme). Current Repository ve Current Branch'i kontrol et.
-3. Zeynep, kendi `zeynep` dalındaki bugünkü değişiklikleri gözden geçirip gerekiyorsa commit ve Push origin yapar. Son commitleri ve `.gitignore` kurallarını kontrol eder; ham PNG, ZIP, binary maske ve geçici çıktı commit edilmez.
+3. Zeynep, kendi `zeynep` dalındaki P06, P04, P04-R ve V4 dahil güncel değişiklikleri gözden geçirip gerekiyorsa commit ve Push origin yapar. Son commitleri ve `.gitignore` kurallarını kontrol eder; ham PNG, ZIP, binary maske ve geçici çıktı commit edilmez.
 4. Ortak başlangıç için Zeynep `zeynep → main` Pull Request açar. Duhan inceleyip uygun bulursa merge edilir. İkinizin kişisel dalları silinmez. Bu adımın yapıldığı varsayılmamalı; GitHub'da teyit edin.
 5. Duhan GitHub Desktop'ta Fetch origin yapar; `main` dalına geçip Pull origin ile günceller. `duhan` dalını seçer, Branch → Merge into current branch → `main` ile ortak kodu alır. `duhan` dalı yoksa güncel `main` üzerinden oluşturup Publish branch yapar; zaten varsa ikinci dal açmaz. Zeynep de kendi dalını güncel `main` ile eşitler.
-6. Çalışma klasöründe README, PROJECT_PLAN, `config/defaultConfig.m`, `experiments/prepareDataset.m`, `dataset/manifest.csv`, `dataset/exclusions.csv`, P03 kaynakları ve testlerin bulunduğunu doğrula. Eksikse yeni kod yazmadan önce dal/commit sorununu çöz.
+6. Çalışma klasöründe README, PROJECT_PLAN, `config/defaultConfig.m`, `experiments/prepareDataset.m`, `dataset/manifest.csv`, `dataset/exclusions.csv`, P03, P06, P04, P04-R kaynakları ve testlerin bulunduğunu doğrula. Eksikse yeni kod yazmadan önce dal/commit sorununu çöz.
 
 **Normal geliştirme döngüsü:** Kendi dalında çalış → Changes ekranından diff'i kontrol et → MATLAB testini çalıştır → ilgili notları güncelle → anlamlı commit → Push origin → PR → diğer üye incelemesi → main'e merge → iki kişisel dalı güncelle. Ortak dosyaları aynı anda düzenlemeyin. Çakışmada diğerinin kodunu silmeyin, beraber çözün. Ajan otomatik commit, push, merge veya branch değiştirmesin.
 
@@ -53,7 +65,7 @@ disp(cfg)
 
 Zeynep'te MATLAB R2026b Update 1 / Windows 10 ve Image Processing Toolbox çalışıyor. Duhan kendi sürümünü ve lisansını kontrol etsin; `1` lisans kontrolünün olumlu sonucudur, gerçek fonksiyon testleri de yapılmalıdır. Sürüm farkında ortak desteklenen MATLAB fonksiyonları kullanılmalıdır. Repo içinde kişisel mutlak dosya yolu kullanılmaz.
 
-## 3. Duhan'ın veri kurulumu ve bağımsız P02/P03 kontrolü
+## 3. Duhan'ın veri kurulumu ve bağımsız doğrulama
 
 **ÖNEMLİ: Ham veri seti Zeynep ve Duhan'ın ortak Drive'ında bulunuyor.** Zeynep hatırlatmasa da Duhan aynı arşivleri oradan alabilir. Ortak Drive bağlantısı/klasör adı bu sohbette verilmedi; ekip kendi ortak klasörünü kullanmalı. Alternatif kaynak: https://www.aitex.es/afid/ . AITEX ham veri lisansı doğrulanmadığı için herkese açık paylaşım yapmayın ve kullanım/ekip içi dağıtım iznini teyit edin.
 
@@ -82,6 +94,9 @@ height(manifest)
 groupcounts(manifest,'split')
 groupsummary(manifest,{'fabric_type','is_defective','split'})
 testDetection();
+testMetrics();
+testGabor();
+testFabricROI();
 ```
 
 Audit modunun boş tablo döndürmesi normaldir. `results/figures/afid_annotation_qc/` içindeki dokuz görseli ve `mask_audit.csv` dosyasını incele. Orijinal anotasyon, aday maske, alpha (varsa), histogram ve overlay tutarlı mı? Özellikle 0044, 0097 (çoklu), 0081 (alpha), 0080 (geniş kusur) ve 0094 (farklı boyut). Emin değilsen onay komutunu çalıştırma; Zeynep'le görüş. İnceleme yalnız anotasyon kalitesi içindir, test parametresi seçimi değildir.
@@ -97,6 +112,9 @@ Get-ChildItem dataset/ground_truth_binary/*.png |
 ```
 
 Satır sonu veya PNG kodlaması sürüme göre farklıysa CSV içeriğini ve çözümlenen logical piksel dizilerini de karşılaştırın; farkı sessizce kabul etmeyin. `testDetection()` için beklenen üç mesaj: `Preprocessing checks passed.`, `Baseline checks passed.`, `Morphology checks passed.`. Duhan gerçek sonuçları, onayını, tarih ve commit kimliğini `docs/duhan_notes.md` içine kaydetsin. Sorun çıkarsa aşama atlanmaz; hata çıktısı ekiple paylaşılır.
+
+Duhan P06/P04/P04-R testlerinin de gerçekten geçtiğini not etsin. `testGabor()` içindeki küçük fixture (2 ve 1 görüntü) gerçek AFID referans sayısı değildir. Kendi ortamında gerçek referansları nasıl oluşturacağı bölüm 7'de açıklanır. Daha önce kurulum yaptıysa yalnız eksik kontrolleri tamamlasın.
+
 
 ## 4. P02 teknik kararları ve sabit veri seti
 
@@ -148,75 +166,214 @@ Codex'in yalnız `dev` görüntülerinde yaptığı ilk deneme (sayılar tahmin 
 
 `results/figures/p03_baseline/` altında beş gerçek kontrol figürü raporlandı. Zeynep ayrıca geçici `demoP03.m` ile altı paneli manuel görüntüledi: Original, Preprocessed, Residual Score, Raw Defect Mask, Cleaned Defect Mask, Ground Truth. Görüntünün solundaki beyaz alan/kumaş geçişi yanlış işaretlendi, sağdaki gerçek kusur temiz maskede görünmüyor. Bu işlevsel testin başarısıdır, tespit doğruluğunun başarısı değildir.
 
-**Sonraki geliştirme uyarıları:** 17 kaynak anotasyon 20 pikselden küçük, en küçüğü 9 px, en büyüğü 233.499 px. Açma, minimum alan ve Gaussian ince/küçük kusurları silebilir. Geliştirme kümesinde temizleme kapalı/açık ve eşik-pencere seçenekleri değerlendirilecek. Kumaş dışı alan/ROI için önce `dev` üzerinde ortak, anotasyondan bağımsız yöntem araştırılacak; tüm yöntemlere ve metriklere aynı adil kural uygulanmadıkça kırpma yapılmayacak. Başlangıç config'i şimdilik değişmedi; son test üzerinde ayar yapılmaz. Doğruluk/IoU P06/P08 tamamlanınca ölçülür.
+**Sonraki geliştirme uyarıları:** 17 kaynak anotasyon 20 pikselden küçük, en küçüğü 9 px, en büyüğü 233.499 px. Açma, minimum alan ve Gaussian ince/küçük kusurları silebilir. Geliştirme kümesinde temizleme kapalı/açık ve eşik-pencere seçenekleri değerlendirilecek. Kumaş dışı alan/ROI için önce `dev` üzerinde ortak, anotasyondan bağımsız yöntem araştırılacak; tüm yöntemlere ve metriklere aynı adil kural uygulanmadıkça kırpma yapılmayacak. Başlangıç config'i şimdilik değişmedi; son test üzerinde ayar yapılmaz. P06 ile piksel metrikleri artık ölçülüyor; P08 nihai karşılaştırması henüz yapılmadı. ROI prototipi P04-R kapsamında geliştirilmiştir; diğer yöntemlere uygulanması ortak karardır.
 
-## 6. Yeni görev dağılımı ve paralel geliştirme sırası
+## 6. 7 Aralık — P06, P04 ve P04-R teknik kaydı
 
-**Önerilen ekip kararı:** Zeynep P01, P02 ve P03'ü gerçekleştirdiği için Duhan'ın önceki P02/P03 kodlama görevleri yeniden yapılmayacak. Duhan bu kodları bağımsız doğrulayıp GLCM ve ana uygulamayı geliştirecek. Her iki öğrenci de algoritma yazacak, deney gerçekleştirecek ve birbirinin kodunu inceleyecek. Bu dağılım Duhan ile teyit edilmelidir; katkı beyanında sadece gerçekten yapılan işler yazılır.
+### P06 — Alan ve piksel metrikleri
 
-| Paket / dosya | Sorumlu | Teslim edilecek iş |
+Yeni dosyalar: `src/analyzeDefects.m` (13 satır), `src/evaluateMetrics.m` (35 satır), `tests/testMetrics.m` (103 satır). `bwconncomp(mask,8)` köşeden temas edenleri de bir bileşen kabul eder; `regionprops` Area ve BoundingBox [x,y,width,height] verir, kutu kenarları yarım piksel koordinatındadır. Alan = nnz(mask) piksel²; yüzde = 100 × alan / numel(mask). Bileşen sayısı fiziksel kusur sayısı garantisi değildir. Fiziksel ölçek yok, cm² raporlanmaz.
+
+TP=nnz(pred & gt), FP=nnz(pred & ~gt), FN=nnz(~pred & gt), TN=nnz(~pred & ~gt). Precision=TP/(TP+FP), Recall=TP/(TP+FN), F1=2TP/(2TP+FP+FN), IoU=TP/(TP+FP+FN). Payda sıfırsa NaN; iki maske boşsa dört metrik NaN; yalnız biri boşsa F1/IoU 0. Girişler eş boyutlu, boş olmayan 2B logical; dönüşüm, kırpma, morfoloji yok. Piksel doğruluğu küçük kusurlarda yanıltıcıdır.
+
+Manuel 4×4 testte sonuç: count=1, totalAreaPx=3, areaPercent=18,75, BoundingBox=[0.5 0.5 2 2], TP/FP/FN/TN=2/1/1/12, precision/recall/F1=2/3, IoU=0,5. `testMetrics` ve P03 regresyonu geçti; üç dosya checkcode temiz, dört dev örneği tekrarında aynı CSV bildirildi.
+
+| Baseline dev örneği | GT piksel | Ham TP / FP | Temiz TP / FP |
+|---|---:|---:|---:|
+| 0025_019_02 | 9 | 9 / 141737 | 9 / 16641 |
+| 0073_010_03 | 4796 | 1242 / 254292 | 33 / 14895 |
+| 0001_000_02 | 0 | 0 / 43058 | 0 / 7749 |
+| 0001_000_03 | 0 | 0 / 243368 | 0 / 12437 |
+
+Temizlik her zaman yararlı değil: 0073'te TP 1242'den 33'e düştü. Sonuçlar `results/metrics/p06_dev_smoke.csv` (yerel); dört görüntü genel performansı temsil etmez.
+
+### P04 — İlk Gabor sürümü
+
+`extractGaborFeatures.m`, `detectGabor.m`, `experiments/calibrateGabor.m`, `tests/testGabor.m` oluşturuldu. `gabor` ve `imgaborfilt` ile 12 magnitude kanalı: her 0°,45°,90°,135° yönü için 4,8,16 px dalga boyu (yön yoğunluk değişimine aittir). Normal dev görüntülerden kumaşa özgü kanal ortalaması μ ve popülasyon std σ. Z=abs(F−μ)/max(σ,1e-6); score=sqrt(sum(Z²)/K); eşik >3. Morfoloji dışarıda, tek kez. İlk config Gaussian sigma 0,8; morfoloji açma 1, kapama 2, min alan 20.
+
+84 normal dev (7×12) kullanıldı; kumaş/kanal başına 12.582.912 piksel. Kalibrasyon 78,356 ve 76,923 sn, değerler aynı bildirildi. Mean aralığı 0,090299–6,794206; std 0,050472–5,730408; tabana düşen kanal yok. `gaborReference.mat` yerel, Git dışında. TestGabor ve P06/P03 regresyonu geçti. Dört dev örneğinde iki kusurlu görüntüde TP=0; normal örneklerin kalibrasyona da dahil olduğu için bağımsız genelleme kanıtı yok.
+
+| 0002_002_00 manuel deneme | TP | FP | FN | F1 | IoU |
+|---|---:|---:|---:|---:|---:|
+| Baseline ham | 130 | 10331 | 1078 | 0,0223 | 0,0113 |
+| Baseline temiz | 0 | 5868 | 1208 | 0 | 0 |
+| Gabor ham | 0 | 3008 | 1208 | 0 | 0 |
+| Gabor temiz | 0 | 3002 | 1208 | 0 | 0 |
+
+Sol kumaş/arka plan sınırı yanlış tespit, sağdaki ince kusur kaçırılıyor. Gabor ham maskede de kaçırdığı için sorun yalnız morfoloji değil. İlk referansın normal istatistikleri arka planı da içeriyor. Bu bulgular P04-R'nin gerekçesi.
+
+### P04-R — Gabor revizyonu ve geliştirme deneyi
+
+Yeni: `src/detectFabricROI.m`, `src/gaborAnomalyScore.m`, `experiments/splitGaborDevelopment.m`, `experiments/optimizeGabor.m`, `tests/testFabricROI.m`. Güncellenen: `defaultConfig.m`, `detectGabor.m`, `calibrateGabor.m`, `testGabor.m`, README, Zeynep notları ve katkılar. İlk sürüm korunmuş; revize isteğe bağlı. `optimizeGabor.m` 457 satır; teslim öncesi okunabilirlik/kod incelemesi yapılmalı, sırf uzun diye çalışan işlevler silinmemeli.
+
+Her kumaş için 8 normal dev kalibrasyon ve 4 ayrı normal dev doğrulama: toplam 56 kalibrasyon + 28 normal doğrulama; 63 kusurlu dev ile değerlendirme 91 görüntü. Orijinal/revize aynı değerlendirme kümesinde karşılaştırıldı. Makro F1/IoU 63 kusurlu görüntüyü, mikro metrik 91 görüntünün tüm piksellerini kapsıyor. Parametre seçimi bu veride yapıldığı için bağımsız test değildir. Held-out 97 görüntü açılmadığı bildirildi.
+
+| Temiz Gabor | İlk | Revize |
+|---|---:|---:|
+| Mikro precision | 0,00298 | 0,19764 |
+| Mikro recall | 0,19297 | 0,08527 |
+| Mikro F1 | 0,00587 | 0,11914 |
+| Mikro IoU | 0,00294 | 0,06334 |
+| Makro F1 | 0,00725 | 0,05307 |
+| Makro IoU | 0,00389 | 0,03727 |
+| Normal FP oranı (%) | 0,49639 | 0,00957 |
+| Ort. süre (sn) | 1,004 | 0,960 |
+| TP>0 olan kusurlu görüntü | 18/63 | 6/63 |
+
+**Yorum:** Mikro F1 yaklaşık 20,3 kat, normal FP oranı yaklaşık %98,1 azaldı; recall ve örnek kapsaması düştü. Revize TP>0 olan altı görüntü yalnız kumaş 02. TP>0 sadece herhangi bir piksel örtüşmesi, tam kusur tespiti değildir. `0014_006_02` IoU 0,00489 → 0,50337; 0002, 0025, 0073 iki modda da kaçırıldı. Nihai Gabor seçimi açık, iki sürüm korunur.
+
+- ROI: `mean`, `std`, `find` ile kenara bağlı uzun ve neredeyse sabit sütun şeritleri, komşu dokunun kontrastı yetersizse koru. 91 görüntünün 54'ünde alan ayırdı, 83.711 anotasyon pikselinin tamamı korundu. Kenar tepkisi kumaş içine taşabiliyor; üç örnekte kenar uzatma işe yaramadı. Bu sonuç gelecekteki her görüntünün kusurunun korunacağını garanti etmez.
+- Referans: tam görüntüde 8.388.608 piksel/kumaş/kanal; ROI ile 6.027.008–8.388.608. Mean en çok %28,4, std %64,2 değişti. Kalibrasyon süreleri 62,0 ve 59,4 sn.
+- Skor: aynı Z değerlerinin RMS, max ve aritmetik ortalaması karşılaştırıldı. Sekiz eşik taramasında en iyi ham makro F1 sırasıyla 0,01812 / 0,01149 / 0,05245, her biri eşik 5 seçti (taranan üst sınır; global optimum değildir).
+- Gaussian kapalı küçük iyileşme; seçilen ayarda orijinal morfoloji en iyi makro F1. Temizleme 3009 FP ve 43 TP kaldırdı. [2 4 8] filtre bankası daha hızlı ama en iyi makro F1 0,03911.
+- Beş test grubu geçti; dokuz yeni/değişen MATLAB dosyası checkcode temiz. İlk ham/temiz sonuçları 91 görüntünün tamamında değişiklik öncesi arşivle eşleşti. Kaydedilen revize config ve referans iki örnekte yeniden üretildi. Manifest, exclusions ve özgün MAT korundu (Codex raporu).
+
+## 7. Gabor entegrasyonu ve Duhan'a teknik devir
+
+### İki ayrı çalıştırma modu
+
+| Ayar | İlk mod | Revize aday |
 |---|---|---|
-| P01–P03 | Zeynep (gerçekleşen); Duhan (çapraz kontrol) | Altyapı, veri ve baseline hazır. Duhan kurulum, maske onayı ve testlerin tekrarını kaydeder. |
-| P06 `analyzeDefects.m`, `evaluateMetrics.m`, `testMetrics.m` | Zeynep | Bölge, alan, kutu ve piksel metrikleri; elle hesaplanabilen sentetik testler. |
-| P04 `detectGabor.m`, Gabor referans kalibrasyonu | Zeynep | Yön/dalga boyu filtre bankası, normal doku sapması, aynı boyutta skor ve ham maske. |
-| P05 `detectGLCM.m`, GLCM referans kalibrasyonu | Duhan | Yerel doku matrisi, contrast/correlation/energy/homogeneity ve referans sapması; aynı boyutta skor ve ham maske. |
-| `experiments/calibrateTexture.m` | Zeynep ana entegrasyon; Duhan GLCM kısmı | Ortak kayıt formatını beraber sabitleyin; yöntem bazında ayrı yardımcı fonksiyonlar ile çakışmayı önleyin. Yalnız normal dev verileri. |
-| P07 `runDetection.m`, `visualizeResults.m`, `main.m` | Duhan | Tek görüntü analizi, yöntem seçimi, ortak maske temizliği, alan ve sonuç gösterimi. Baseline ile başlayabilir. |
-| P08 `experiments/runExperiments.m` | Zeynep betik; Duhan baseline/GLCM koşuları; Zeynep Gabor koşuları | Aynı sabit split, geliştirmede parametre denemesi, final testte ölçümler, gerçek CSV ve görseller. |
-| P09 | İkisi | Rapor, slayt, README, teknik rehber, çapraz doğrulama, canlı demo ve teslim. |
+| ROI | Kapalı | Açık |
+| Skor | RMS | Aritmetik ortalama |
+| Eşik | 3 | 5 |
+| Gaussian | Açık, sigma 0,8 | Kapalı |
+| Dalga boyu | [4 8 16] | [4 8 16] |
+| Yönler | [0 45 90 135] | [0 45 90 135] |
+| Morfoloji rOpen/rClose/minArea | 1 / 2 / 20 | 1 / 2 / 20 |
 
-**Sıradaki ilk iş:** Zeynep P06'ya, Duhan kendi kurulumunu bitirince P05'e geçebilir. P06 numarası bir iş paketi numarasıdır; Gabor ve GLCM beklenmeden ortak ölçüm fonksiyonları yazılabilir. Zeynep sonra P04'ü geliştirirken Duhan P05'i geliştirir. P07 iskeleti baseline üzerinden başlayabilir; üç yöntem entegrasyonu ve P08, bağımlılıklar tamamlanınca bitirilir.
+Ortak config'in ilk davranışı korunur. Revize Gabor ayarlarını global olarak baseline/GLCM'e uygulamayın. Eklenen iki config alanının tam adları ve değerleri gerçek `defaultConfig.m`/README'den okunmalı (bu raporda alan isimleri doğrulanmadı).
+
+`gaborReference(i).fabricType` metin (00–06); `.gabor` altında `mean`, `std`, `wavelengthsPx`, `orientationsDeg`, `filterPairs`, `referenceImageIds`, `referenceImageCount`, `pixelCount`, `preprocessing` ve revizyonda varsa uyumluluk bilgisi. Tam yeni alan adlarını kaynak koddan doğrula. Seçilen kumaşın struct elemanını ref olarak geçir. Referans ile config aynı ön işleme, özellik ve ROI kalibrasyon politikasına ait olmalı.
+
+Revize dosya: `results/calibration/gaborReference_revised.mat`. İçindeki `selectedCfg` ve `gaborReference` birlikte yüklenmeli. İlk `gaborReference.mat` ile karıştırma. MAT dosyaları yerel; `optimizeGabor()` ve README komutlarıyla üretilebilir. Kaydedilmiş revize referansın 8 mi 12 mi normal dev kullandığını `referenceImageIds`/`referenceImageCount` üzerinden doğrula; geliştirme içi karşılaştırma referansı ile nihai test için yeniden kalibre edilen referansı ayır. İlk ve revize final karşılaştırma aynı normal kalibrasyon protokolüne dayanmalı.
+
+```matlab
+addpath('config','src','experiments','tests');
+testFabricROI(); testGabor(); testMetrics();
+testDetection(); testDatasetPreparation();
+% Original reference if absent:
+gaborReference = calibrateGabor(defaultConfig());
+% Reproduce revised experiment and MAT if needed:
+summary = optimizeGabor();
+```
+
+`optimizeGabor` geniş geliştirme deneyini tekrar çalıştırır; her testte çalıştırmak gerekmez. README'deki güncel komutları ve üretilen dosya varlığını önce kontrol edin.
+
+Örnek revize entegrasyon (repo kökü, raw görüntü ve fabricType çağıran tarafından sağlanır):
+
+```matlab
+s = load('results/calibration/gaborReference_revised.mat');
+cfg = s.selectedCfg;
+refs = s.gaborReference;
+j = find(string({refs.fabricType}) == string(fabricType), 1);
+assert(~isempty(j),'Missing fabric reference.');
+I = preprocessImage(raw,cfg);
+[rawMask,score] = detectGabor(I,cfg,refs(j));
+roi = detectFabricROI(I,cfg);
+mask = postprocessMask(rawMask,cfg);
+mask = mask & roi;  % revised mode: prevent morphology outside ROI
+stats = analyzeDefects(mask);
+% Only after detection, if ground truth is available:
+% metrics = evaluateMetrics(mask,gt);
+```
+
+Bu örnek mevcut rapordaki arayüze dayanıyor; ajan gerçek imzaları/ROI etkinleştirme kuralını kontrol etsin. `detectGabor` içinde ROI uygulanma biçimini incele; son işlemden sonra tekrar ROI ile kesiştir. ROI kapalı orijinal modda zorunlu ROI kesişimi yok. Her zaman tam görüntü ground truth kullanılır; ROI dışındaki gerçek kusurlar FN olarak kalır. Area yüzdesi tam görüntüye göredir. ROI-restricted metrik varsa sadece ayrı tanısal sonuç olarak raporlanır.
+
+Yerel çıktılar: `results/metrics/p04_dev_smoke.csv`, `p04_revision/experiment_summary.csv`, `per_image_metrics.csv`, `roi_validation.csv`, `reference_comparison.csv`, varsa `selected_configuration.mat`; `results/figures/p04_gabor/` ve `p04_revision/` (revizyonda 17 figür bildirildi). Git dışında kalan deney sonuçlarını teslim için tekrar üretin veya izinli ortak arşivde saklayın. Başarı ve başarısızlık örneklerini beraber koruyun.
+
+## 8. Güncel görev paylaşımı ve sonraki adımlar
+
+| Paket | Sorumlu | Sonraki somut çıktı |
+|---|---|---|
+| P01–P04-R + P06 | Zeynep | Gerçekleşen kod ve deneyler; commit/PR; yeni arayüz bilgisi. |
+| P02/P03 ve yeni testler | Duhan | Kendi ortamında bağımsız doğrulama ve gerçek sonuç kaydı. |
+| P05 | Duhan | GLCM, yerel özellikler, referans kalibrasyonu, sentetik ve dev testleri. |
+| P07 | Duhan ağırlıklı | runDetection, visualizeResults, main, yöntem seçimi ve entegrasyon testleri. |
+| Ortak kalibrasyon | Zeynep + Duhan | Ayrı `calibrateGabor` / GLCM yardımcıları; gerekiyorsa ortak koordinatör, sözleşme teyidi. |
+| P08 | Zeynep deney betiği/Gabor; Duhan baseline/GLCM | Ortak dev protokolü, sabit final ayarlar, 97 test üzerinde karşılaştırma. |
+| P09 | İkisi | Rapor, teknik çalışma PDF/MD, sunum, canlı demo, teslim. |
+
+Duhan'ın şu ana kadarki P05/P07 ilerlemesi bilinmiyor. İlk olarak kendi repo durumunu bildirip V4 ile karşılaştırmalı, varsa mevcut çalışan kodunu korumalı. Zeynep 8 Aralık'ta P08 deney altyapısına (testi açmadan) ve baseline'ın dev iyileştirmelerine başlayabilir; Duhan GLCM/P07 ile paralel ilerler. Gabor performans iyileştirmesi şimdilik yeterli teknik ilerleme, nihai tespit kalitesi henüz yeterli değil; daha fazla Gabor deneyi ancak dev kanıtı ve zaman planı gerekçelendirirse. Tüm adaylar ve başarısız örnekler korunur.
 
 | Tarih (öneri) | Zeynep | Duhan |
 |---|---|---|
-| 7 Aralık | P06 + Gabor tasarımı | Kurulum, bağımsız P02/P03 kontrolü, P05 tasarımı |
-| 8–9 Aralık | P04 ve ortak kalibrasyon | P05 ve P07; 9 Aralık çalışan demo hedefi |
-| 10 Aralık | Gabor dev deneyleri, ortak deney betiği | Baseline/GLCM dev deneyleri, ROI ve küçük kusur etkisi |
-| 11–12 Aralık | Sabit ayarlar sonrası Gabor testleri, özet | Baseline/GLCM testleri, entegrasyon ve karşılaştırma |
-| 13–14 Aralık | Metodoloji, Gabor/metrikler, tartışma | Dataset, baseline/GLCM, uygulama, deneyler |
-| 15–16 Aralık | Rapor/teknik rehber, karşılıklı prova | README/teslim paketi, teknik rehber, canlı demo |
-| 17 Aralık | Teslim; yeni özellik yok | Teslim; yeni özellik yok |
+| 7 Aralık | P06, P04, P04-R tamamlandı; V4 devir | Durumunu teyit et |
+| 8–9 Aralık | P08 betiği, baseline dev ayarları, çapraz inceleme | Kurulum/tekrar üretim, P05 ve P07; çalışan demo hedefi |
+| 10 Aralık | Ortak dev değerlendirmesi, Gabor mod seçimi | GLCM dev ayarları, entegrasyon, ortak ROI kararı |
+| 11–12 Aralık | Sabit konfigürasyonla final Gabor ve sonuç özeti | Baseline/GLCM testleri ve karşılaştırma |
+| 13–14 Aralık | Metodoloji, Gabor/metrikler, tartışma | Veri, baseline/GLCM, uygulama, deneyler |
+| 15–16 Aralık | Teknik rehber, rapor, çapraz prova | Teknik rehber, teslim paketi, canlı demo |
+| 17 Aralık | Teslim | Teslim |
 
-## 7. Dosya yapısı ve ortak MATLAB sözleşmeleri
+### Duhan'ın AI sohbetine ilk mesaj
 
-Aşağıdaki ağaç hedef yapıdır; [hazır] kod/çıktı Zeynep'te mevcut, [sonraki] henüz geliştirilmedi. Ortak dalda varlığı ayrıca kontrol edilecek.
+```text
+Read PROJECT_PLAN.md (V4, end of Dec 7), README.md, dataset/README.md,
+config/defaultConfig.m and the actual repo. I am Duhan on branch duhan.
+Check my current progress; do not redo working modules. Zeynep completed
+P01-P03, P06, P04 and P04-R locally. The raw AFID archives are in our
+shared Drive. Help me reproduce P02 and review masks independently;
+do not claim my approval. Verify the shared manifest (244, 147/97),
+104 masks, then run all five test groups. Read Gabor reference and
+selectedCfg contracts in section 7 and the real source. Record only
+actual checks in duhan_notes.md. Help me prepare a separate P05 prompt
+if not completed, then P07. Respect classical MATLAB and academic rules,
+keep held-out test data untouched, preserve signatures and baseline.
+Do not commit, push, merge or switch branches automatically.
+Explain next steps and blockers in Turkish.
+```
+
+P05: yerel GLCM (32 px pencere, 8 px adım, 16 gri seviye, dört yön; başlangıç eşik 3), contrast/correlation/energy/homogeneity ve kumaşa özel normal referans sapması. Açıkça belirt: pencere kenarları, piksel skoruna geri haritalama, sıfır varyans, sabit normalizasyon, referans uyumluluğu. Ortak ROI fonksiyonunu değerlendirebilir; Gabor'a özel parametreleri otomatik kopyalama. GLCM referans alanları ve yardımcı kalibrasyon imzası gerçek kodda belgelenmeli. `ref.glcm` önerilir. P05'te yalnız dev; P07 başlangıcı baseline ile yapılabilir.
+
+## 9. Güncel dosya yapısı ve sözleşmeler
 
 ```text
 CENG471-Fabric-Defect-Detection/
-|-- main.m                          [P07]
 |-- README.md / PROJECT_PLAN.md / .gitignore
-|-- config/defaultConfig.m          [hazır]
+|-- main.m                          [P07 bekliyor]
+|-- config/defaultConfig.m          [hazır; P04-R alanları ekli]
 |-- src/
-|   |-- preprocessImage.m           [hazır]
-|   |-- detectBaseline.m            [hazır]
-|   |-- postprocessMask.m           [hazır]
-|   |-- detectGabor.m               [P04]
-|   |-- detectGLCM.m                [P05]
-|   |-- analyzeDefects.m            [P06]
+|   |-- preprocessImage.m           [P03]
+|   |-- detectBaseline.m            [P03]
+|   |-- postprocessMask.m           [P03]
+|   |-- extractGaborFeatures.m      [P04]
+|   |-- detectGabor.m               [P04/R]
+|   |-- detectFabricROI.m            [P04-R]
+|   |-- gaborAnomalyScore.m          [P04-R]
+|   |-- analyzeDefects.m             [P06]
 |   |-- evaluateMetrics.m           [P06]
+|   |-- detectGLCM.m                [P05; durum teyit]
 |   |-- runDetection.m              [P07]
 |   `-- visualizeResults.m          [P07]
 |-- dataset/
 |   |-- README.md / manifest.csv / exclusions.csv [tracked]
-|   |-- defective/ / non_defective/ [local raw]
-|   |-- ground_truth/               [local raw]
+|   |-- defective/ / non_defective/ / ground_truth/ [local raw]
 |   `-- ground_truth_binary/        [local generated]
 |-- experiments/
-|   |-- prepareDataset.m            [hazır]
-|   |-- calibrateTexture.m          [P04/P05 ortak]
+|   |-- prepareDataset.m            [P02]
+|   |-- calibrateGabor.m             [P04/R]
+|   |-- splitGaborDevelopment.m     [P04-R]
+|   |-- optimizeGabor.m              [P04-R]
+|   |-- GLCM calibration            [P05; isim teyit]
+|   |-- calibrateTexture.m          [ortak koordinatör; gerekirse]
 |   `-- runExperiments.m            [P08]
 |-- tests/
-|   |-- testDatasetPreparation.m    [hazır]
-|   |-- testDetection.m             [hazır; P07 ile genişlet]
-|   `-- testMetrics.m               [P06]
+|   |-- testDatasetPreparation.m    [P02]
+|   |-- testDetection.m             [P03]
+|   |-- testMetrics.m               [P06]
+|   |-- testGabor.m                 [P04/R]
+|   `-- testFabricROI.m              [P04-R]
 |-- results/                        [local generated]
-|   |-- calibration/ / figures/ / metrics/
+|   `-- calibration/ / figures/ / metrics/
 `-- docs/
     |-- references.md / contributions.md
     |-- zeynep_notes.md / duhan_notes.md
     |-- technical_study_guide.md     [P09]
     `-- report/ / presentation/      [P09]
 ```
+
+
 
 | Sabit imza | Çıktı / sözleşme |
 |---|---|
@@ -231,46 +388,18 @@ CENG471-Fabric-Defect-Detection/
 | `result = runDetection(raw,method,cfg,ref)` | processed, score, rawMask, mask, stats, runtimeSec, method. |
 | `visualizeResults(raw,result,gt)` | `gt=[]` ise gerçek maske olmadan gösterim. |
 
-Tüm yöntemler aynı H×W boyutunu korur; true=kusur, false=normal. `method` baseline/gabor/glcm; baseline için `ref=[]`. `ref` seçilen kumaşa ait dev referansı olmalı. P04/P05 başlamadan yöntem bazında `ref.gabor` ve `ref.glcm` gibi alanlar ve yardımcı kalibrasyon fonksiyonlarının imzaları iki kişi tarafından kesinleştirilmeli (önerilen, henüz uygulanmadı). Ortak `textureReference.mat` kalibrasyon çıktısı `results/calibration/` altında. Test görüntüsünden referans oluşturulmaz. Ground truth yalnız tespit bittikten sonra değerlendirme/görsel karşılaştırmada kullanılır. Son işlem sadece ortak akışta bir kez; süre ön işleme+tespit+son işlem+alan analizi, disk okuma/çizim hariç. Kalibrasyon süresi ayrıca kaydedilir.
+Ek P04/R imzaları: `features = extractGaborFeatures(I,cfg)`, `gaborReference = calibrateGabor(cfg)`, `roi = detectFabricROI(I,cfg)`, `summary = optimizeGabor()`. Diğer yardımcıların imzalarını gerçek kaynak koddan al.
 
-## 8. Sonraki ajan görevleri ve deney kuralları
+H×W boyut korunur; true=kusur. method baseline/gabor/glcm; baseline ref=[]. Referans doğru kumaşa ve config'e ait, normal dev verilerinden. Ground truth tespit bittikten sonra değerlendirme için. Ortak pipeline ön işlem → detektör → morfoloji bir kez → gerekiyorsa ROI kesişimi → alan. Süre tanımını sabitle (ön işlem+tespit+son işlem+alan, disk/çizim hariç; kalibrasyon ayrı). Revize Gabor config/ref eşleşmesi bölüm 7.
 
-### Zeynep — P06 (ilk sıradaki görev)
+## 10. P08 — Nihai deneyler için kurallar
 
-`analyzeDefects` ile 8-bağlantılı bölgeler, kutular, piksel alanı ve toplam görüntüye oran hesapla. Boş maskede sıfır kusur, sıfır alan, boş bölgeler. `evaluateMetrics` için `TP=nnz(pred & gt)`, `FP=nnz(pred & ~gt)`, `FN=nnz(~pred & gt)`, `TN=nnz(~pred & ~gt)`; elle formülleri yaz. Logical, aynı boyutlu, boş olmayan matris girişini doğrula. Sentetik maskelerle tam eşleşme, hiç eşleşmeme, kısmi eşleşme, iki boş ve tek boş maske, alan/bounding box testleri. Hazır uçtan uca değerlendirme sistemi yok.
+Önce geliştirme kümesinde baseline, GLCM ve Gabor modları üzerinde aynı ölçüm politikasıyla adayları karşılaştırın. Ortak seçim kuralını önceden kaydedin (ör. kusurlu makro F1/IoU, normal FP, recall ve kumaş başına kapsama birlikte); sırf düşük FP veya tek başarılı görüntüye göre seçim yapmayın. Gabor revize sürümünün düşük recall ve kumaş 02'ye yoğunlaşması özellikle değerlendirilmeli. 8/4 normal dev protokolüyle adil karşılaştırma, gerekli ise bütün 12 normal dev ile son referans üretimi. Model/ayar seçimi bittikten sonra config, ROI, referans, split, commit, MATLAB sürümü ve metrik tanımlarını sabitleyin. 97 test (41 kusurlu, 56 normal) yalnız nihai değerlendirme için; sonuç görüldükten sonra ayar yapılmaz.
 
-Precision=TP/(TP+FP), Recall=TP/(TP+FN), F1=2TP/(2TP+FP+FN), IoU=TP/(TP+FP+FN). Payda sıfırsa precision/recall NaN; F1/IoU iki maske boşken NaN, yalnız biri boşken 0. Alan=nnz(mask) piksel², yüzde=100×alan/numel(mask). Fiziksel ölçek yoksa cm² hesaplanmaz. Geliştirme örneklerinde metrik hesaplanabilir, held-out test sonuçları henüz üretilmez.
+`runExperiments.m`: aynı manifest, tüm örnekler, tam görüntü metrikleri, per-image CSV ve summary CSV, hata kayıtları, çalışma süresi, yöntem ayarları ve kalibrasyon bilgisi. Mikro TP/FP/FN/TN topla; makro kusurlu F1/IoU ve geçerli örnek sayısı; normal FP piksel oranı; kumaş bazında ve küçük/ince kusur gruplarında kapsama. NaN sözleşmesini koru. ROI dışı GT FN, normal GT all-false. Aynı test listesi ve metrikler; yöntem özel ön/son işlem kullanılırsa şeffafça ayrı ayrı belirt, ortak kontrollü karşılaştırma da mümkünse sun. Başarı ve başarısızlık figürleri. P04-R değerleri nihai test sonuçları değildir.
 
-### Duhan — ilk ajan promptu (kurulum ve kontrol)
 
-Aşağıdaki metin yeni sohbete veya Codex'e aktarılabilir; önce kurulum kontrolü, sonra ayrı P05 promptu. Ajan bu belgeyi ve gerçek repoyu okumalıdır.
-
-```text
-Read PROJECT_PLAN.md (Revision 3 / end of Dec 6), README.md,
-dataset/README.md, config/defaultConfig.m and relevant code.
-I am Duhan, working on the duhan branch. Verify the branch,
-P01-P03 files, shared manifest and local MATLAB environment.
-The raw AFID dataset is in our shared Drive; I will place it
-in the documented local folders. Do not download or commit data.
-Guide me through independent preview review and local reproduction.
-Run audit and synthetic tests if MATLAB is available; do not
-claim my visual approval or call approved mode without my review.
-After my approval, verify the 244 rows, 104 masks, 147/97 split,
-CSV consistency and P03 tests. Record actual results in duhan_notes.md.
-Report missing files/errors; do not regenerate a different split.
-Do not implement new algorithms or commit/push/merge in this task.
-Then explain in Turkish what is ready for P05 and what remains.
-```
-
-### P04/P05 yöntem tasarımı
-
-P04: Gabor filtre bankası (4,8,16 px; 0,45,90,135 derece başlangıç), magnitude ve normal doku referansından sapma. P05: yerel GLCM (32 px pencere, 8 px adım, 16 gri seviye, dört yön), contrast/correlation/energy/homogeneity ve normal referanstan sapma. Skor eşiği her ikisinde başlangıç 3. Doku referansının ortalama/ölçek tanımı, sıfır varyans kontrolü, kenar/pencere kapsamı ve skor haritasına geri dönüş yöntemi açıkça yazılmalı. Duhan kendi AI sohbetine belgeyi verip P05 için ayrı ayrıntılı prompt hazırlatsın; Zeynep P04/P06 promptlarını ayrı hazırlayacak. Her ikisi de ortak sözleşmeye uysun, kalibrasyon formatı üzerinde anlaşmadan ortak dosyayı eşzamanlı düzenlemesin.
-
-### P07/P08 deney koşulları
-
-Aynı test listesi ve belgelenmiş ortak ön/son işlem; önce `dev` ile parametre/ROI ve küçük kusur etkisi, sonra ayarları sabitle. Testte mikro TP/FP/FN toplamlarından metrikler; görüntü bazında geçerli değerlerin ortalaması ve sayısı; normal görüntülerde yanlış pozitif piksel oranı, süre. `results/metrics/per_image.csv` ve `summary.csv`, temsilî başarı/başarısızlık görselleri, config, split, MATLAB sürümü ve commit kimliği saklanır. Başarısız çalışmaları atlamayın. Gerçek değerleri ölçmeden sonuç yazmayın.
-
-## 9. Hocanın şartları, kalıcı ajan kuralları ve teknik rehber
+## 11. Hocanın şartları, kalıcı ajan kuralları ve teknik rehber
 
 **Hocanın yazılı yönergesi (CENG471 Term Project Guidelines, §§1–14):** Çalışan görüntü işleme uygulaması, analitik literatür incelemesi, matematiksel yöntem açıklaması, izlenebilir veri, tekrarlanabilir deney, en az 15 sayfa PDF rapor, kaynak kod ve kurulum/çalıştırma talimatları, veri veya erişim bağlantısı, en az 10 dakika yüz yüze sunum ve 5 dakika soru-cevap, zorunlu canlı demo. İki üye hem kodlama hem değerlendirmede aktif rol almalı ve uygulamanın tamamını savunabilmeli. Temel teknik soruları cevaplayamayan öğrenciye bireysel 0 verilebilir. Dış kaynak, kod, bağımlılık, lisans ve gerçek bireysel katkılar açıklanır.
 
@@ -282,7 +411,7 @@ Aynı test listesi ve belgelenmiş ortak ön/son işlem; önce `dev` ile paramet
 
 `docs/technical_study_guide.md` ve PDF çıktısı, iki üyenin notlarından birleştirilecek. Her dosya için neden var, algoritma, matematik, adım adım kod akışı, girdi/çıktı, built-in fonksiyonların amaç ve örnekleri, parametre etkileri, test, hata/çözüm, gerçek deney, sınırlılık ve muhtemel hoca sorusu/cevabı yer alacak. Her aşamada `docs/zeynep_notes.md` veya `docs/duhan_notes.md` içine bu bilgiler yazılmalı. Sunumdan önce iki kişi de diğerinin modülünü çalıştırıp açıklayacak.
 
-| Bugünkü önemli komutlar | Neden kullanıldı? |
+| Önceki önemli komutlar | Neden kullanıldı? |
 |---|---|
 | `addpath`, `fullfile`, `pwd` | MATLAB arama yolu ve taşınabilir repo yolları. |
 | `prepareDataset()` / `prepareDataset('approved')` | Audit / onay sonrası sabit manifest ve binary maske üretimi. |
@@ -297,4 +426,20 @@ Aynı test listesi ve belgelenmiş ortak ön/son işlem; önce `dev` ile paramet
 
 **Teslim kontrolü:** Kapak, özet/anahtar kelimeler, giriş, related work, metodoloji, dataset, implementation, experiments/results, discussion, individual contributions/learning outcomes, conclusion/future work ve kaynaklar; minimum 15 sayfa PDF. Slaytlar, canlı demo, tüm kaynak kod, bağımlılık/README, veri erişim bilgisi, belirlenebilir final commit ve gerçek katkılar. 16 Aralık'ta iki bilgisayarda son koşu ve prova.
 
-**Dayanaklar:** Hocanın yüklenen proje yönergesi; önceki Revizyon 2 planı; 6 Aralık Codex/MATLAB çıktıları, `prepareDataset.m`, `testDatasetPreparation.m`, `defaultConfig.m`, `manifest.csv`, `exclusions.csv`, `mask_audit.csv`, dokuz QC görseli ve P03 manuel demo. AITEX: https://www.aitex.es/afid/ ; veri makalesi DOI: https://doi.org/10.2478/aut-2019-0035 . Yeni görev paylaşımı, referans alanları ve takvim ekip içi önerilerdir. Gerçek test, onay ve Git durumu mevcut repoda teyit edilir.
+### 7 Aralık'ta teknik rehbere eklenecek konular
+
+| Fonksiyon / kavram | Açıklanacak iş |
+|---|---|
+| bwconncomp, regionprops, nnz, numel | 8-bağlantı, gerçek piksel alanı ve yarım piksel bounding box. |
+| logical, isnan, assert | Geçerli maskeler, tanımsız metrikler ve sentetik doğrulama. |
+| gabor, imgaborfilt | Gaussian zarf, sinüzoid, yön, dalga boyu, magnitude; 12 kanal. |
+| mean, std, sum, sqrt, max, abs | Referans popülasyon istatistikleri, standart sapma tabanı, RMS/max/mean skor. |
+| save, load, tic, toc | Referans saklama, uyumlu cfg yükleme, süre ölçümü. |
+| find ve sütun istatistikleri | ROI, güvenli fallback ve sınır tepkileri. |
+| rng, iç dev ayrımı | 8/4 normal kalibrasyon/doğrulama ve sızıntı önleme. |
+| optimizeGabor | Aşamalı aday seçimi, aynı görüntüler, tam görüntü metrikleri, recall/precision dengesi. |
+
+P09 rehberi bu özetin ötesine geçmeli: her gerçek fonksiyonun girdi/çıktısı, neden kullanıldığı, küçük elle örnek, matematik, parametreler, kod akışı ve olası hoca soruları. P04-R uzun deney betiğini de iki kişi anlayacak biçimde bölüm bölüm açıklayın. İngilizce proje kod/notları korunur; ekip içi çalışma rehberi Türkçe olabilir. Rapor dilini ders yönergesine göre teyit edin.
+
+**Dayanaklar:** V3 planı ve önceki proje yönergesi özeti; 6–7 Aralık kullanıcı tarafından paylaşılan MATLAB/Codex sonuçları, P06 manuel hesap, P04 manuel görselleri ve P04-R raporu. AITEX: https://www.aitex.es/afid/ ; veri makalesi DOI: https://doi.org/10.2478/aut-2019-0035 . P04-R kaynakları/CSV/MAT bu turda bağımsız incelenmedi. Yeni tarihler, nihai seçim yöntemi ve kalan görev dağılımı öneridir; Duhan ile teyit edilir. Hocanın AI kullanım politikasını ayrıca teyit edin.
+

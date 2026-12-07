@@ -27,6 +27,8 @@ CENG471-Fabric-Defect-Detection/
 │   ├── detectBaseline.m
 │   ├── extractGaborFeatures.m
 │   ├── detectGabor.m
+│   ├── detectFabricROI.m
+│   ├── gaborAnomalyScore.m
 │   ├── detectGLCM.m               (future)
 │   ├── postprocessMask.m
 │   ├── analyzeDefects.m
@@ -44,12 +46,15 @@ CENG471-Fabric-Defect-Detection/
 ├── experiments/
 │   ├── prepareDataset.m
 │   ├── calibrateGabor.m
+│   ├── optimizeGabor.m
+│   ├── splitGaborDevelopment.m
 │   ├── calibrateTexture.m         (future)
 │   └── runExperiments.m           (future)
 ├── tests/
 │   ├── testDatasetPreparation.m
 │   ├── testDetection.m
 │   ├── testGabor.m
+│   ├── testFabricROI.m
 │   └── testMetrics.m
 ├── results/
 │   ├── calibration/               (local)
@@ -501,6 +506,33 @@ disp(report(:,{'imageID','method','stage','predictedPx','TP','FP','FN','f1','iou
 </details>
 
 Results are stored locally in `results/metrics/p04_dev_smoke.csv` and `results/figures/p04_gabor/`. The detail views change only plot limits after detection. [Calibration measurements and study notes](docs/zeynep_notes.md#2026-12-07--p04-gabor-texture-detection)
+
+## P04-R Gabor development revision
+
+`optimizeGabor()` uses seed 42 and sorted IDs to select eight normal development calibration images and four separate normal validation images per fabric. It evaluates those 28 normal images and all 63 defective development images. Keep the AFID partition and ground truth fixed. See the study notes for the selection policy and measured results. [P04-R study notes](docs/zeynep_notes.md#2026-12-07--p04-r-gabor-development-revision)
+
+`detectFabricROI(I,cfg)` finds long, almost uniform strips connected to the left or right image edge when the neighboring pixels give evidence of contrasting texture. It keeps uncertain pixels and permits a full-image fallback. Gabor filtering still uses the full image. The optional ROI policy restricts calibration pixels and detector predictions, and a cleanup caller must intersect the cleaned prediction with the same ROI again. Evaluate against the original full-frame ground truth.
+
+The original mode is selected by `cfg.gabor.scoreAggregation = 'rms'` and `cfg.gabor.useFabricROI = false`. Old P04 references without `roiPolicy` are interpreted as full-image references. Revised references record `roiPolicy` as `"full-image"` or `"edge-plateau-v1"` and preserve the existing `ref.gabor` fields. `calibrateGabor` accepts optional normal-development IDs in `cfg.gabor.referenceImageIds` for in-memory calibration. The optimizer exports the matching `selectedCfg` and internal-reference array together, keeping the original P04 MAT-file separate.
+
+From the repository root in MATLAB:
+
+```matlab
+addpath(fullfile(pwd,'src'),fullfile(pwd,'config'), ...
+    fullfile(pwd,'experiments'),fullfile(pwd,'tests'));
+summary = optimizeGabor();
+testFabricROI();
+testGabor();
+testMetrics();
+testDetection();
+testDatasetPreparation();
+```
+
+Local outputs are under `results/metrics/p04_revision/`, `results/figures/p04_revision/`, and `results/calibration/gaborReference_revised.mat`. The revised reference keeps the eight-image calibration subset so that the development comparison remains reproducible.
+
+For later integration, load `selectedCfg` and `gaborReference` from the revised MAT-file. Select the reference with the current image's textual `fabricType`. Use the accompanying Gabor preprocessing and cleanup settings for this method, and keep the shared baseline and GLCM settings independent. Full-frame evaluation uses the same original annotation for every method.
+
+The selected development mode uses ROI, mean aggregation, threshold 5, Gaussian disabled, the original `[4 8 16]` wavelengths, and cleanup `[1 2 20]`. Against original cleaned Gabor, defective macro F1 increased from 0.00725 to 0.05307 and normal false positives fell from 0.496% to 0.0096%. Micro recall fell from 0.1930 to 0.0853. The revised mode overlapped only six of 63 annotated images, all from fabric 02. Use it as an optional development configuration and preserve the original mode for comparison.
 
 ## Git workflow
 

@@ -4,7 +4,7 @@ function testGabor()
 repoRoot = fileparts(fileparts(mfilename('fullpath')));
 originalPath = path;
 restorePath = onCleanup(@() path(originalPath));
-addpath(fullfile(repoRoot,'src'), fullfile(repoRoot,'config'));
+addpath(fullfile(repoRoot,'src'),fullfile(repoRoot,'config'),fullfile(repoRoot,'experiments'));
 cfg = defaultConfig();
 
 % These vertical stripes vary along x. The wave normal is at 0 degrees.
@@ -69,6 +69,25 @@ pairs = [4 0;8 0];
 manual = makeReference(two,pairs,[3 8],[2 4]);
 [mask, score] = detectGabor(zero,two,manual);
 assert(all(abs(score(:) - sqrt(3.125)) < 1e-12) && ~any(mask(:)));
+legacy = two;
+legacy.gabor = rmfield(legacy.gabor,{'scoreAggregation','useFabricROI'});
+[legacyMask, legacyScore] = detectGabor(zero,legacy,manual);
+assert(isequal(legacyMask,mask) && isequal(legacyScore,score));
+for k = 1:2
+    aggregations = ["max","mean"];
+    values = [2,1.75];
+    two.gabor.scoreAggregation = aggregations(k);
+    two.gabor.scoreThreshold = values(k);
+    [mask,score] = detectGabor(zero,two,manual);
+    assert(all(score(:) == values(k)) && ~any(mask(:)));
+end
+bad = two;
+bad.gabor.scoreAggregation = 'sum';
+assertRejects(@() detectGabor(zero,bad,manual),'detectGabor:InvalidAggregation');
+bad = two;
+bad.gabor.useFabricROI = true;
+assertRejects(@() detectGabor(zero,bad,manual),'detectGabor:IncompatibleROI');
+two.gabor.scoreAggregation = 'rms';
 manual.gabor.mean = [1e-6 2e-6];
 manual.gabor.std = [0 1e-12];
 two.gabor.scoreThreshold = sqrt(2.5);
@@ -77,6 +96,7 @@ assert(all(abs(score(:) - sqrt(2.5)) < 1e-12) && ~any(mask(:)));
 disp('Gabor detector checks passed.');
 
 testCalibration(repoRoot,cfg);
+testSplit(cfg.experiment.randomSeed);
 end
 
 function ref = makeReference(cfg,pairs,meanValues,stdValues)
@@ -131,6 +151,34 @@ assert(isequal(first,calibrateGabor(cfg)));
 saved = load(fullfile(fixture,'results','calibration','gaborReference.mat'),'gaborReference');
 assert(isequal(saved.gaborReference,first));
 
+% A uniform white strip is excluded from calibration and prediction only in ROI mode.
+[x,y] = meshgrid(1:48,1:32);
+pixels = uint8(100+30*sin(x+y));
+pixels(:,1:12) = 255;
+imwrite(pixels,fullfile(fixture,image_path(3)));
+roiCfg = cfg;
+roiCfg.gabor.useFabricROI = true;
+roiCfg.gabor.referenceImageIds = image_id([1 3]);
+roiRef = calibrateGabor(roiCfg);
+I = preprocessImage(pixels,roiCfg);
+roi = detectFabricROI(I,roiCfg);
+plane = extractGaborFeatures(I,roiCfg);
+assert(nnz(roi) == 32*36);
+assert(roiRef(1).gabor.referenceImageCount == 1);
+assert(roiRef(2).gabor.pixelCount == nnz(roi));
+assert(abs(roiRef(2).gabor.mean - mean(plane(roi))) < 1e-10);
+assert(abs(roiRef(2).gabor.std - std(plane(roi),1)) < 1e-10);
+assert(isequal(roiRef,calibrateGabor(roiCfg)));
+roiCfg.gabor.scoreThreshold = 0;
+[mask,score] = detectGabor(I,roiCfg,roiRef(2));
+assert(isequal(size(mask),size(I)) && islogical(mask) && all(isfinite(score(:))));
+assert(isequal(mask,(score > 0) & roi));
+assertRejects(@() detectGabor(I,cfg,roiRef(2)),'detectGabor:IncompatibleROI');
+roiCfg.gabor.referenceImageIds = image_id([1 5]);
+assertRejects(@() calibrateGabor(roiCfg),'calibrateGabor:InvalidSubset');
+after = load(fullfile(fixture,'results','calibration','gaborReference.mat'),'gaborReference');
+assert(isequal(after.gaborReference,first));
+
 manifest.image_path(1) = "dataset/missing.png";
 writetable(manifest,manifestPath);
 assertRejects(@() calibrateGabor(cfg),'calibrateGabor:MissingImage');
@@ -138,6 +186,23 @@ manifest.is_defective(3) = 1;
 writetable(manifest,manifestPath);
 assertRejects(@() calibrateGabor(cfg),'calibrateGabor:MissingNormalDevelopment');
 disp('Gabor calibration fixture passed.');
+end
+
+function testSplit(seed)
+image_id = compose('%02d',(1:14)');
+fabric_type = repmat("00",14,1);
+is_defective = [zeros(12,1);1;0];
+split = [repmat("dev",13,1);"test"];
+manifest = table(image_id,fabric_type,is_defective,split);
+before = rng;
+[calibration,evaluation] = splitGaborDevelopment(manifest,seed);
+[again,againEval] = splitGaborDevelopment(flipud(manifest),seed);
+assert(isequal(calibration,again) && isequal(evaluation,againEval) && isequal(rng,before));
+assert(height(calibration)==8 && height(evaluation)==5);
+assert(all(calibration.is_defective==0) && nnz(evaluation.is_defective)==1);
+assert(isempty(intersect(calibration.image_id,evaluation.image_id)));
+assert(all(evaluation.split=="dev"));
+disp('Gabor development split checks passed.');
 end
 
 function removeFixture(fixture, originalPath)

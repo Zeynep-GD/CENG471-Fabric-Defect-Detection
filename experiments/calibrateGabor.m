@@ -17,6 +17,23 @@ options = setvartype(options, 'is_defective', 'double');
 manifest = readtable(manifestPath, options);
 development = manifest(manifest.split == "dev", :);
 normal = sortrows(development(development.is_defective == 0, :), 'image_id');
+subset = isfield(cfg.gabor,'referenceImageIds');
+if subset
+    ids = string(cfg.gabor.referenceImageIds(:));
+    if isempty(ids) || numel(unique(ids)) ~= numel(ids) || ~all(ismember(ids,normal.image_id))
+        error('calibrateGabor:InvalidSubset','Reference IDs must be unique normal development IDs.');
+    end
+    normal = normal(ismember(normal.image_id,ids),:);
+end
+useROI = false;
+if isfield(cfg.gabor,'useFabricROI')
+    useROI = cfg.gabor.useFabricROI;
+    validateattributes(useROI,{'logical'},{'scalar'},mfilename,'useFabricROI');
+end
+policy = "full-image";
+if useROI
+    policy = "edge-plateau-v1";
+end
 fabricTypes = unique(development.fabric_type);
 if isempty(fabricTypes) || any(ismissing(fabricTypes)) || ...
         ~all(ismember(fabricTypes, normal.fabric_type))
@@ -42,17 +59,25 @@ for f = 1:numel(fabricTypes)
         end
         I = preprocessImage(imread(imagePath), cfg);
         features = extractGaborFeatures(I, cfg);
+        roi = true(size(I));
+        if useROI
+            roi = detectFabricROI(I,cfg);
+        end
         % Accumulate one image at a time. Each channel has the same pixel count.
         for k = 1:channelCount
-            values = features(:,:,k);
-            sums(k) = sums(k) + sum(values(:));
-            sumsSquared(k) = sumsSquared(k) + sum(values(:).^2);
+            channel = features(:,:,k);
+            values = channel(roi);
+            sums(k) = sums(k) + sum(values);
+            sumsSquared(k) = sumsSquared(k) + sum(values.^2);
         end
-        pixelCount = pixelCount + numel(I);
+        pixelCount = pixelCount + nnz(roi);
     end
     texture.mean = sums / pixelCount;
     % Clamp tiny negative variances caused by floating-point rounding.
     texture.std = sqrt(max(sumsSquared / pixelCount - texture.mean.^2, 0));
+    if any(~isfinite([texture.mean texture.std]))
+        error('calibrateGabor:NonfiniteStatistics','Nonfinite statistics for fabric %s.',fabricTypes(f));
+    end
     texture.wavelengthsPx = wavelengths;
     texture.orientationsDeg = orientations;
     texture.filterPairs = filterPairs;
@@ -60,16 +85,24 @@ for f = 1:numel(fabricTypes)
     texture.referenceImageCount = height(images);
     texture.pixelCount = pixelCount;
     texture.preprocessing = cfg.preprocessing;
+    texture.roiPolicy = policy;
     gaborReference(f).fabricType = fabricTypes(f);
     gaborReference(f).gabor = texture;
     fprintf('Fabric %s: %d normal development images, %d pixels per channel.\n', ...
         fabricTypes(f), height(images), pixelCount);
 end
 
-output = fullfile(repoRoot,'results','calibration');
-if ~isfolder(output)
-    mkdir(output);
+if ~subset && ~useROI
+    output = fullfile(repoRoot,'results','calibration');
+    if ~isfolder(output)
+        mkdir(output);
+    end
+    filename = fullfile(output,'gaborReference.mat');
+    if ~isfile(filename)
+        save(filename,'gaborReference');
+    else
+        fprintf('Existing original gaborReference.mat preserved.\n');
+    end
 end
-save(fullfile(output,'gaborReference.mat'), 'gaborReference');
-fprintf('Gabor calibration saved in %.3f seconds.\n', toc(elapsed));
+fprintf('Gabor calibration completed in %.3f seconds.\n', toc(elapsed));
 end

@@ -223,6 +223,103 @@ Gabor depends on illumination, weave, filter wavelength and direction, and a cor
 
 Zeynep specified P04 and its calibration constraints. Codex assisted with implementation, source verification, tests, runs, figure inspection, and documentation. [References](references.md)
 
+## 2026-12-07 — P04-R Gabor development revision
+
+### Initial review and controlled comparison
+
+The original filter order, magnitude extraction, finite reference checks, replicated filtering boundary, and RMS formula were consistent with the P04 contract. The original full-image model includes non-fabric pixels, and a strong fabric-to-background transition can spread through a filter neighborhood. Lower thresholds, different channel reductions, lighter blur, and gentler morphology can change what is detected, so their effects were measured separately.
+
+Before changing the code, the original configuration, original 84-image reference, and a fair 56-image reference were archived in the ignored `original_protocol.mat`. The original algorithm was run on the fixed 91-image evaluation set and its raw and cleaned metrics were saved in `p04_original_metrics.csv`. For each fabric, IDs were sorted and seed 42 selected 8 normal calibration images and 4 separate normal evaluation images. The evaluation set also contained all 63 defective development images. The experiment writes the exact IDs and roles to `development_protocol.csv`. Neither calibration group included defective images. The held-out test images and annotations were outside all runs.
+
+### ROI and reference compatibility
+
+`detectFabricROI(I,cfg)` checks only long uniform plateaus connected to an image side. It checks a column's standard deviation (at most 0.002) and distance of its mean from the side's mean (at most 0.003) on the unit intensity scale. A plateau must span at least eight columns and 2% of the width. The subsequent context must show texture (standard deviation at least 0.02) and a mean contrast of at least 0.08. More than half-frame exclusion is rejected. This keeps uncertain strips, interior defects, and the transition column. The output is a full-size logical mask.
+
+Full-image and ROI references pool the same magnitude features from the same normal IDs, with the ROI policy limiting which pixels enter the mean and population standard deviation. `pixelCount` is the number of valid pixels per channel, and `roiPolicy` records the rule. Old references without this field can be used in full-image mode. ROI-mode detection requires a matching ROI reference. Filter wavelength, orientation, channel order, and preprocessing checks still apply.
+
+Filters continue to use their original full-frame replicated boundaries. The experiment counts false positives in the first or last 16 *retained* columns next to an excluded plateau to investigate response spill. This band is diagnostic and does not remove predictions. With the candidate ROI active, the score is computed for the full image, and the raw and cleaned predictions are intersected with the ROI. The original full-size ground truth and metric denominators are preserved. Any excluded annotated pixels therefore remain false negatives.
+
+At sigma 0.8 the ROI excluded some image area in 54 of 91 evaluation images. The mean excluded image area was 10.014%, so mean retained area was 89.986%. All 83,711 annotated pixels were retained across the 63 defective images, including the selvage defect subset. The same annotation coverage was checked with Gaussian off and sigma 0.5. The RMS-3 diagnostic counted 138,529 false-positive pixels within 221,184 retained transition-band pixels. The stage kept full-frame filtering and avoided an additional exclusion margin.
+
+Each full-image reference used 8,388,608 pixels per channel. The ROI counts for fabrics 00 to 06 were 6,027,008, 7,523,072, 7,903,232, 6,263,808, 8,388,608, 7,969,024 and 8,388,608. The largest relative change in a mean was 28.4% and in a standard deviation was 64.2%, both for fabric 03. Fabrics 04 and 06 had identical full and ROI calibration statistics. The reference-and-mask trials measure the combined effect of ROI statistics and prediction suppression. [Output locations and commands](../README.md#p04-r-gabor-development-revision)
+
+On this machine the internal 56-image full and ROI calibrations took 62.044 and 59.355 seconds with the original Gaussian setting. The revised preprocessing calibrations took 58.945 seconds with Gaussian off and 59.020 seconds at sigma 0.5. Recalibrating the finer bank took 45.289 seconds. At 256 × 4096 pixels, 12 double feature planes use 96 MiB and the first screen can cache six 8 MiB score maps for one image. FFT work arrays also use memory. Threshold and morphology trials reuse these scores before advancing to the next image.
+
+A separate filter diagnostic replaced only the excluded side strip with copies of the first retained fabric column. The mean magnitude across the 12 channels in the first 16 retained columns went from 4.63060 to 4.63427 for `0002_002_00`, from 5.99170 to 5.99931 for `0073_010_03`, and from 4.31583 to 4.32127 for `0001_000_01`. This extension did not suppress responses in these three examples and was left out of calibration and detection. The per-channel measurements are in `boundary_feature_diagnostic.csv`. This diagnostic measures filter responses in magnitude units, without mixing a changed signal with an incompatible calibrated reference.
+
+To repeat the feature diagnostic after adding `src` and `config` to the MATLAB path, read the manifest as strings and select the three IDs only from `dev`.
+
+```matlab
+cfg = defaultConfig();
+T = readtable(fullfile('dataset','manifest.csv'),'TextType','string');
+D = T(T.split == "dev",:);
+for id = ["0002_002_00","0073_010_03","0001_000_01"]
+    row = D(D.image_id == id,:);
+    assert(height(row) == 1);
+    I = preprocessImage(imread(row.image_path),cfg);
+    x = find(any(detectFabricROI(I,cfg),1));
+    J = I;
+    J(:,1:x(1)-1) = repmat(I(:,x(1)),1,x(1)-1);
+    if x(end) < size(I,2)
+        J(:,x(end)+1:end) = repmat(I(:,x(end)),1,size(I,2)-x(end));
+    end
+    A = extractGaborFeatures(I,cfg);
+    B = extractGaborFeatures(J,cfg);
+    band = x(1):x(1)+15;
+    disp([squeeze(mean(A(:,band,:),[1 2])),squeeze(mean(B(:,band,:),[1 2]))])
+end
+```
+
+### Scoring and selection
+
+`gaborAnomalyScore` uses `Z = abs(F - mean) / max(std, 1e-6)`. RMS is `sqrt(sum(Z.^2)/K)`, maximum is `max(Z)`, and mean is `sum(Z)/K`. Maximum keeps a strong directional response and can amplify a noisy channel. Mean is less affected by extremes and can dilute a defect visible in only one orientation. RMS gives more weight to large deviations than mean while still combining all channels. For `Z = [1 2 5]`, the scores are `sqrt(10)`, `5`, and `8/3` respectively. A threshold of 3 gives different decisions.
+
+The screen compares full versus ROI reference/prediction, then all three aggregations on `[0.5 1 1.5 2 2.5 3 4 5]`. Raw predictions isolate these choices from morphology. Candidate Gaussian settings (off, sigma 0.5, sigma 0.8) each use their own compatible calibration. Cleanup then compares `[1 2 20]`, `[0 0 0]`, `[0 1 0]`, `[0 1 5]`, and `[0 2 0]` as opening radius, closing radius, and area minimum. If localization remains weak (macro F1 below 0.12), the stage checks a finer `[2 4 8]` bank with fresh calibration and the selected preprocessing and morphology.
+
+Normal false-positive rate is pooled `FP/(FP+TN)` over the 28 separate normals. Candidates at or below 2% are ranked by defective-image macro F1, then macro IoU, then lower normal false positives. An ROI is eligible with at most 0.25% pooled annotation loss and no fully excluded annotation. If a stage has no qualifying candidate, the lowest normal false-positive candidate is carried forward for investigation. Recommending the revised configuration additionally requires an absolute macro F1 gain of at least 0.005 over original cleaned, no macro IoU decrease, and the same safety limits. Micro metrics pool all 91 masks; macro means use only defined defective-image scores. Candidate timings include preprocessing, feature extraction, scoring, thresholding, and cleanup. Calibration, I/O, figures, and metrics are timed separately or excluded.
+
+Seventeen source annotations have fewer than 20 pixels and the smallest has nine. A thin defect can have a large total annotated area and still be broken into small predicted components by opening. On `0073_010_03`, the P06 baseline lost true positives from 1,242 to 33 after cleanup. The new trials keep these checks at full-frame resolution. Fabric 05 has no defective test example, and the missing source-roll identifiers still limit how confidently related normal and defective excerpts can be separated. High background accuracy can hide a complete miss.
+
+### Measured development results
+
+At RMS threshold 3 with Gaussian sigma 0.8 and no cleanup, the combined ROI reference and mask reduced normal false positives from 0.517% to 0.453%. Macro F1 was 0.00775 for full-frame reference and 0.00772 for ROI. The ROI alone therefore gave little localization benefit at the original threshold. The grouped threshold sweep returned the following best eligible raw candidates. All six selected 5 within the tested range.
+
+| Reference and mask policy | Aggregation | Macro F1 | Macro IoU | Normal FP % |
+| --- | --- | ---: | ---: | ---: |
+| Full image | RMS | 0.01722 | 0.00950 | 0.20155 |
+| Full image | Max | 0.01006 | 0.00556 | 1.58921 |
+| Full image | Mean | 0.05202 | 0.03614 | 0.01837 |
+| Fabric ROI | RMS | 0.01812 | 0.01005 | 0.19042 |
+| Fabric ROI | Max | 0.01149 | 0.00647 | 1.34202 |
+| Fabric ROI | Mean | 0.05245 | 0.03659 | 0.01800 |
+
+With ROI and mean aggregation, moving the raw threshold from 0.5 to 1.5, 3, and 5 changed macro F1 from 0.00346 to 0.01339, 0.02188, and 0.05245. Normal FP rates were 80.717%, 0.975%, 0.189%, and 0.018% respectively. Threshold 5 is the highest tested value and remains a development choice.
+
+With ROI and mean at 5, the best raw macro F1 was 0.05260 with Gaussian disabled, 0.05255 with sigma 0.5, and 0.05245 with sigma 0.8. The differences were small. With Gaussian disabled, macro F1 for original, disabled, gentle, small-region, and closing-only cleanup was 0.05307, 0.05260, 0.05271, 0.05267, and 0.05276. Original cleanup removed 3,009 false positives and 43 true-positive pixels from the revised raw predictions across the evaluation set. The finer `[2 4 8]` bank reached macro F1 0.03911 at threshold 4 with identical ROI, preprocessing, and cleanup. It reduced average processing time to about 0.75 s but preserved none of the three named missed annotations. The selected bank stays at `[4 8 16]`. Local energy was left out of this staged comparison so the measured changes use the same magnitude representation.
+
+| Gabor mode | Micro precision | Micro recall | Micro F1 | Micro IoU | Defect macro F1 | Defect macro IoU | Normal FP % | Mean seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original raw | 0.00309 | 0.20135 | 0.00610 | 0.00306 | 0.00775 | 0.00420 | 0.51666 | 0.998 |
+| Original cleaned | 0.00298 | 0.19297 | 0.00587 | 0.00294 | 0.00725 | 0.00389 | 0.49639 | 1.004 |
+| Revised raw | 0.18333 | 0.08578 | 0.11688 | 0.06207 | 0.05260 | 0.03678 | 0.01350 | 0.957 |
+| Revised cleaned | 0.19764 | 0.08527 | 0.11914 | 0.06334 | 0.05307 | 0.03727 | 0.00957 | 0.960 |
+
+Both macro scores used all 63 defective images; each micro score pooled all 91 images. The original cleaned pooled counts were TP 16,154, FP 5,405,205, FN 67,557, TN 89,854,700. The revised cleaned counts were TP 7,138, FP 28,979, FN 76,573, TN 95,230,926. The revised cleaned mode had any overlap on **6 of 63** defective images, all in fabric 02, versus **18 of 63** for original cleaned. Its best example, `0014_006_02`, had IoU 0.50337 with 1,419 TP and 1,315 FP. The three named difficult examples still had zero overlap in both modes. The revised candidate improves the declared localization and false-positive criteria, with lower recall and narrower fabric coverage as the tradeoff.
+
+The saved development recommendation enables the ROI, uses mean aggregation at threshold 5, disables Gaussian smoothing, and keeps wavelengths `[4 8 16]`, orientations `[0 45 90 135]`, and cleanup `[1 2 20]`. Load its matching internal reference with `selectedCfg` and keep it scoped to Gabor. The original P04 defaults and saved all-normal reference remain available. These development results support integrating the optional mode for further study. They do not establish reliable coverage across the seven fabrics.
+
+MATLAB R2026b reported zero Code Analyzer findings for all nine new or changed MATLAB files. `testFabricROI()`, `testGabor()`, `testMetrics()`, `testDetection()`, and `testDatasetPreparation()` passed. The original raw and cleaned confusion counts matched the pre-revision archive for all 91 evaluation images. The preprocessing-specific ROI coverage check reported zero annotation loss in every Gaussian setting.
+
+### MATLAB operations
+
+| Operation | Input, output, and reason | Example and limitation |
+| --- | --- | --- |
+| `mean`, `std`, `find` | Summarize image columns and find the first column departing from a side plateau. | `find(std(I,0,1)>0.002,1)` returns the first varied column. Texture alone cannot identify material boundaries. |
+| `sortrows`, `rng`, `randperm` | Sort manifest rows and generate a seeded random ordering of normal IDs within each fabric. | `rng(42,'twister'); randperm(12)` gives a reproducible permutation for fixed inputs. The internal split does not provide source-roll separation. |
+| `nnz`, `&`, `~` | Count selected pixels, intersect masks at matching coordinates, and complement a logical mask. | `nnz(gt & ~roi)` measures lost annotation, with no role in finding the ROI. |
+| `max`, `sqrt`, `sum` | Reduce per-channel deviation stacks or bound low divisors. | `sqrt(sum([1 2 5].^2)/3)` computes an RMS. The same numeric threshold has different meaning after changing the aggregation. |
+| `tic`, `toc`, `writetable` | Time processing stages and write diagnostic or evaluation tables. | `writetable(summary,file)` stores per-candidate results. Timing depends on the host and excludes reading the source PNG for detector comparisons. |
+
 ## Entry template
 
 - Date and topic

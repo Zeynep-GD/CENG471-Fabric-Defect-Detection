@@ -17,6 +17,8 @@ cfg.baseline.residualThreshold = 0.08; % Absolute intensity difference on the [0
 cfg.gabor.wavelengthsPx = [4 8 16];
 cfg.gabor.orientationsDeg = [0 45 90 135];
 cfg.gabor.scoreThreshold = 3; % Unitless reference-normalized score.
+cfg.gabor.scoreAggregation = 'rms'; % Original channel combination.
+cfg.gabor.useFabricROI = false; % Preserve the original full-image method by default.
 
 % GLCM settings for local texture features and reference-based thresholding.
 cfg.glcm.windowSizePx = 32; % Side length of the square window in pixels.
