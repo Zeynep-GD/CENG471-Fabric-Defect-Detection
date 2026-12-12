@@ -9,3 +9,33 @@ Use this template for dataset preparation, preprocessing, baseline detection, mo
 - Input files or image IDs, configuration, and expected behavior
 - Verification, observed results, and links to evidence
 - Data issues, failure cases, and follow-up
+
+## 2026-12-12 — Setup, dataset reproduction and P07-core
+
+**Who did what (AI transparency).** Duhan directed this work, set the rules (no use of the held-out test set, no git operations without his approval, no changes to Zeynep's files or the annotations) and decided what to build and when. AI tools were used as assistants under his direction: Claude (Anthropic) ran the setup checks, the dataset audit and the approved-mode preparation and reviewed the annotation QC previews with him, and Codex (OpenAI) wrote the P07-core files below from written briefs. Claude read that code and re-ran the tests. Duhan is responsible for reading and being able to explain every file listed here.
+
+**Environment.** MATLAB R2026b (26.2.0.3386108) on Windows 11, Image Processing Toolbox 26.2, `license('test','image_toolbox') = 1`. Repository cloned at commit `6fc91f4` (`origin/main` equals `origin/zeynep`). Local branch `duhan` created from `main`; nothing committed or pushed yet.
+
+**Dataset.** The three AITEX archives are `.7z` files (not `.zip`). PNGs were extracted outside the repository and copied flat into `dataset/defective` (106), `dataset/non_defective` (141) and `dataset/ground_truth` (107). Original archives were not modified (SHA-256 checked before and after). `prepareDataset()` audit matched the documentation (247 images, 107 masks, 94 intermediate-gray masks, 61 non-empty masks without white pixels, 12 alpha masks, 17 annotations below 20 px). `prepareDataset('approved')` then reported: existing `manifest.csv` and `exclusions.csv` identical to the generated tables, 104 canonical masks verified, 147 dev and 97 test images. Both CSV hashes were unchanged. All 104 masks are logical, nonempty and the same size as their image.
+
+**Annotation concern.** `0080_036_01` (weft crack, 233,499 px): the annotation outlines a wide dark band, while a thin bright line below it is not annotated. Normal fabric-01 images contain neither, so both look anomalous; the annotation may be incomplete. Annotations are not changed. Report this image as a data limitation and consider reporting metrics with and without it.
+
+**Tests run (all passed).** `testDetection`, `testMetrics`, `testGabor`, `testFabricROI`, `testDatasetPreparation`, and the new `testRunDetection`. `checkcode`: no findings in the four new files; 12 preallocation hints in `prepareDataset.m` and 2 `fileattrib` hints in `testDatasetPreparation.m` belong to existing files and were not changed.
+
+**Gabor reference.** `calibrateGabor(defaultConfig())` used 12 normal development images per fabric (12,582,912 pixels per channel) and took 73.8 s. The MAT-file is local only (`results/calibration/gaborReference.mat`).
+
+**P07-core (new files).** `src/runDetection.m` (preprocess, detect, cleanup once, ROI intersection for Gabor, area), `src/visualizeResults.m`, `main.m` (single-image demo; refuses held-out test images unless `allowTest` is passed) and `tests/testRunDetection.m`. Check: baseline cleaned prediction for `0001_000_02` was 7,749 px, equal to the value in Zeynep's P03 notes; `main()` on the first development defect `0002_002_00` gave 5,868 px, equal to her P04 table.
+
+**Open items.** Compare the sorted mask hash list (`results/mask_hashes_duhan.txt`) with Zeynep's. Ask whether she has unpushed work after 7 December. P05 GLCM and P08 experiments are not done. No held-out test image was used for any experiment.
+
+## 2026-12-12 — P05 local GLCM detector (first version)
+
+**Who did what.** Under Duhan's direction, Codex (AI coding agent) wrote `src/extractGLCMFeatures.m`, `src/detectGLCM.m`, `experiments/calibrateGLCM.m`, `tests/testGLCM.m` and the GLCM branch in `main.m` from a written design brief (32 px windows, stride 8, 16 gray levels, four offsets, four features averaged over offsets, RMS standardized score, pixel score = maximum over covering windows). Codex could not start MATLAB in its sandbox, so Claude read the code and ran everything. Duhan still has to study this code line by line before the oral defense.
+
+**Verification (Claude, MATLAB R2026b).** `testGLCM` passed, including a hand-counted example and agreement with `graycomatrix`/`graycoprops` (tolerance 1e-10). All other test groups still pass. `checkcode`: no findings. Feature extraction takes 0.6 s on a 256 x 4096 image.
+
+**Calibration.** `calibrateGLCM(defaultConfig())` used 12 normal development images per fabric (177,132 windows each) in 57 s. File: `results/calibration/glcmReference.mat` (local only).
+
+**Smoke test, four development images only (not an evaluation, no tuning).** `0002_002_00` and `0073_010_03`: nothing detected (TP 0). `0014_006_02`: 1,020 px predicted, TP 0. Normal image `0001_000_02` (also part of the reference): 59,392 false-positive px, likely the fabric-edge transition. The first version therefore detects poorly; the held-out test set was not used.
+
+**Next.** Shared development protocol for the three methods, a common ROI decision, and thresholds derived only from normal development images.
