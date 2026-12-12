@@ -5,7 +5,7 @@ function summary = evaluateDev(varargin)
 % ThresholdQuantile calibrates these detectors on each fabric's normal reference images.
 
 root = fileparts(fileparts(mfilename('fullpath')));
-supported = ["baseline","gabor","gabor_revised","glcm"];
+supported = ["baseline","gabor","gabor_revised","glcm","improved"];
 defaultFolder = fullfile(root,'results','metrics','dev_eval', ...
     'run_' + string(datetime('now','Format','yyyyMMdd_HHmmss')));
 parser = inputParser;
@@ -81,7 +81,7 @@ if ~isempty(quantile)
         'VariableNames',{'method','fabric_type','quantile','threshold'});
 end
 for method = methods
-    calibrate = ~isempty(quantile) && method ~= "gabor_revised";
+    calibrate = ~isempty(quantile) && ~any(method == ["gabor_revised","improved"]);
     setupError = [];
     try
         [detector,cfgMethod,refs] = methodSetup(method,cfg,calibration.image_id,revisedPath);
@@ -186,6 +186,9 @@ switch method
     case "glcm"
         cfg.glcm.referenceImageIds = calibrationIds;
         refs = calibrateGLCM(cfg);
+    case "improved"
+        cfg.improved.referenceImageIds = calibrationIds;
+        refs = calibrateImproved(cfg);
 end
 end
 

@@ -5,10 +5,10 @@ if (ischar(method) && isrow(method)) || ...
         (isstring(method) && isscalar(method) && ~ismissing(method))
     method = char(method);
 else
-    error('runDetection:InvalidMethod', 'Method must be baseline, gabor, or glcm.');
+    error('runDetection:InvalidMethod', 'Method must be baseline, gabor, glcm, or improved.');
 end
-if ~ismember(method, {'baseline','gabor','glcm'})
-    error('runDetection:InvalidMethod', 'Method must be baseline, gabor, or glcm.');
+if ~ismember(method, {'baseline','gabor','glcm','improved'})
+    error('runDetection:InvalidMethod', 'Method must be baseline, gabor, glcm, or improved.');
 end
 if strcmp(method, 'baseline') && ~isequal(ref, [])
     error('runDetection:InvalidBaselineReference', 'Pass [] as the baseline reference.');
@@ -29,6 +29,8 @@ switch method
         [rawMask, score] = detectGabor(I, cfg, ref);
     case 'glcm'
         [rawMask, score] = detectGLCM(I, cfg, ref);
+    case 'improved'
+        [rawMask, score] = detectImproved(I, cfg, ref);
 end
 assertMask(rawMask, imageSize);
 assert(isnumeric(score) && isequal(size(score), imageSize), ...

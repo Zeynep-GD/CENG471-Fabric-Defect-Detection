@@ -27,6 +27,15 @@ cfg.glcm.numGrayLevels = 16;
 cfg.glcm.offsetsPx = [0 1; -1 1; -1 0; -1 -1]; % One [row, column] offset per row, in pixels.
 cfg.glcm.scoreThreshold = 3; % Unitless reference-normalized score.
 
+% Improved method: difference of Gaussians inside an adaptive fabric ROI.
+cfg.improved.sigmaPx = [2 8]; % Inner and outer Gaussian standard deviations in pixels.
+cfg.improved.quantile = 0.9999; % Threshold quantile of normal-fabric scores.
+cfg.improved.roi.blockWidthPx = 32;
+cfg.improved.roi.tolerance = 5; % Robust deviations from the central fabric.
+cfg.improved.roi.normalRunBlocks = 2;
+cfg.improved.roi.marginPx = 16;
+cfg.improved.roi.maxTrimFraction = 0.3;
+
 % Shared mask cleanup settings for disk-shaped opening and closing.
 cfg.postprocessing.openingRadiusPx = 1;
 cfg.postprocessing.closingRadiusPx = 2;

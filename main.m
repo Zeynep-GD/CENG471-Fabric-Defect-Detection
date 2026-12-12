@@ -75,6 +75,22 @@ elseif isequal(method, 'glcm') || isequal(method, "glcm")
         error('main:FabricReferenceMissing', 'No GLCM reference exists for fabric %s.', fabricType);
     end
     ref = refs(index);
+elseif isequal(method, 'improved') || isequal(method, "improved")
+    refPath = fullfile(repoRoot, 'results', 'calibration', 'improvedReference.mat');
+    if ~isfile(refPath)
+        error('main:MissingImprovedReference', ['Missing results/calibration/improvedReference.mat. ' ...
+            'From the repository root, add config, src, and experiments to the MATLAB path and run ' ...
+            'improvedReference = calibrateImproved(defaultConfig()).']);
+    end
+    if isempty(row)
+        error('main:UnknownFabric', 'Improved detection requires an image with a manifest fabric type.');
+    end
+    data = load(refPath, 'improvedReference');
+    index = find(string({data.improvedReference.fabricType}) == manifest.fabric_type(row), 1);
+    if isempty(index)
+        error('main:FabricReferenceMissing', 'No improved reference exists for this fabric.');
+    end
+    ref = data.improvedReference(index);
 end
 
 raw = imread(fullfile(repoRoot, imagePath));
