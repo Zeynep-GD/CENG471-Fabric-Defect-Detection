@@ -67,3 +67,27 @@ Codex added the switch `cfg.general.useFabricROI` (default off) to `runDetection
 | GLCM | 0.0000 → 0.0070 | 2.42 → 2.15 | 0.00 → 0.33 |
 
 The ROI removed no ground-truth pixel. Normal images still all raise at least one baseline or Gabor detection. The gain is small: `detectFabricROI` removes only almost perfectly uniform side strips, so textured edge areas remain. GLCM now hits some defects, but its false-positive count also rose (1.77 M → 6.30 M pixels over all 91 images). Development results only; the test split was not used.
+
+## 2026-12-12 — Per-fabric thresholds (development only)
+
+Run by Claude at Duhan's request (code drafted by Codex); runs in results/metrics/dev_eval/. The second sweep attempt was cut by a time limit after q=0.99 and q=0.999/0.9999 were rerun; partial folders are incomplete.
+
+Thresholds were set per fabric as a quantile of the detector score on the 8 calibration normal images (common ROI on; 91 development images; no test data). The three quantiles were fixed before the runs.
+
+| Method | Threshold | Micro F1 | Defective macro F1 | Normal FP pixels (%) | Defective images hit | Normal images with any detection | Region recall |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Baseline | fixed | 0.032 | 0.022 | 0.64 | 0.79 | 1.00 | 0.79 |
+| Baseline | q=0.99 | 0.038 | 0.020 | 0.37 | 0.40 | 1.00 | 0.42 |
+| Baseline | q=0.999 | 0.078 | 0.028 | 0.066 | 0.10 | 0.89 | 0.17 |
+| Baseline | q=0.9999 | 0.084 | 0.036 | 0.00007 | 0.10 | 0.04 | 0.17 |
+| Gabor | fixed | 0.006 | 0.007 | 0.44 | 0.25 | 1.00 | 0.30 |
+| Gabor | q=0.99 | 0.006 | 0.012 | 0.87 | 0.56 | 1.00 | 0.57 |
+| Gabor | q=0.999 | 0.010 | 0.019 | 0.087 | 0.14 | 0.93 | 0.21 |
+| Gabor | q=0.9999 | 0.029 | 0.037 | 0.0054 | 0.14 | 0.39 | 0.21 |
+| GLCM | fixed | 0.007 | 0.007 | 2.15 | 0.29 | 1.00 | 0.33 |
+| GLCM | q=0.99 | 0.002 | 0.001 | 0.89 | 0.03 | 1.00 | 0.03 |
+| GLCM | q=0.999 | 0.000 | 0.000 | 0.078 | 0.00 | 0.64 | 0.00 |
+| GLCM | q=0.9999 | 0.000 | 0.000 | 0.0045 | 0.00 | 0.11 | 0.00 |
+
+A higher quantile lowers false alarms and raises pixel precision, but fewer defective images are hit. No setting is good on both. GLCM does not separate defects with its current four averaged features, whatever the threshold. A final setting has not been chosen.
+

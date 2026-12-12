@@ -229,6 +229,27 @@ The common ROI run retained the same evaluation images, enabled the side-strip p
 
 For GLCM, the ROI variant reached some annotated regions while pooled false positives across all 91 images rose from 1.77 million to 6.30 million pixels. The normal-only percentage and pooled false-positive count use different image groups. The combination demonstrates why normal false alarms and defect localization should be reported separately. Baseline and original Gabor still predicted some foreground on every normal evaluation image. [Common ROI run](../duhan_notes.md#2026-12-12--optional-common-fabric-roi-no-tuning)
 
+### Per-fabric thresholds — DEVELOPMENT results
+
+Thresholds were set per fabric as a quantile of the detector score on the 8 calibration normal images (common ROI on; 91 development images; no test data). The three quantiles were fixed before the runs.
+
+| Method | Threshold | Micro F1 | Defective macro F1 | Normal FP pixels (%) | Defective images hit | Normal images with any detection | Region recall |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Baseline | fixed | 0.032 | 0.022 | 0.64 | 0.79 | 1.00 | 0.79 |
+| Baseline | q=0.99 | 0.038 | 0.020 | 0.37 | 0.40 | 1.00 | 0.42 |
+| Baseline | q=0.999 | 0.078 | 0.028 | 0.066 | 0.10 | 0.89 | 0.17 |
+| Baseline | q=0.9999 | 0.084 | 0.036 | 0.00007 | 0.10 | 0.04 | 0.17 |
+| Gabor | fixed | 0.006 | 0.007 | 0.44 | 0.25 | 1.00 | 0.30 |
+| Gabor | q=0.99 | 0.006 | 0.012 | 0.87 | 0.56 | 1.00 | 0.57 |
+| Gabor | q=0.999 | 0.010 | 0.019 | 0.087 | 0.14 | 0.93 | 0.21 |
+| Gabor | q=0.9999 | 0.029 | 0.037 | 0.0054 | 0.14 | 0.39 | 0.21 |
+| GLCM | fixed | 0.007 | 0.007 | 2.15 | 0.29 | 1.00 | 0.33 |
+| GLCM | q=0.99 | 0.002 | 0.001 | 0.89 | 0.03 | 1.00 | 0.03 |
+| GLCM | q=0.999 | 0.000 | 0.000 | 0.078 | 0.00 | 0.64 | 0.00 |
+| GLCM | q=0.9999 | 0.000 | 0.000 | 0.0045 | 0.00 | 0.11 | 0.00 |
+
+A higher quantile lowers false alarms and raises pixel precision, but fewer defective images are hit. No setting is good on both. GLCM does not separate defects with its current four averaged features, whatever the threshold. A final setting has not been chosen.
+
 ### Gabor revision — DEVELOPMENT results
 
 Zeynep's separate Gabor study used an eight-normal-per-fabric calibration group, 28 independent normal DEVELOPMENT evaluation images, and all 63 defective DEVELOPMENT images. It screened full-image versus ROI references and predictions, RMS versus maximum versus mean aggregation, thresholds, Gaussian settings, cleanup settings, and a finer wavelength bank. Newly changed preprocessing and filter banks were calibrated on the same normal IDs. During candidate selection the study screened for normal false-positive pixels at or below 2%, ranked qualifying candidates by defective-image macro F1 and then macro IoU and normal false positives, and checked for annotation exclusion. ROI eligibility required at most 0.25% pooled annotation loss and no fully excluded annotation. The study's criterion for recommending a revision also required a macro F1 gain of at least 0.005 and no macro IoU decline. These are DEVELOPMENT selection criteria for that Gabor study.
