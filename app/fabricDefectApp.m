@@ -21,8 +21,8 @@ results = cell(1,3);
 fig = uifigure('Name','Fabric defect detection','Position',[80 80 1110 780],'Visible','off');
 layout = uigridlayout(fig,[1 2],'ColumnWidth',{265,'1x'});
 panel = uipanel(layout);
-left = uigridlayout(panel,[16 1]);
-left.RowHeight = {18,25,26,18,25,18,25,'1x',18,25,24,27,27,27,27,92};
+left = uigridlayout(panel,[17 1]);
+left.RowHeight = {18,25,26,18,25,18,25,'1x',18,25,24,27,27,27,27,27,92};
 left.RowSpacing = 4;
 uilabel(left,'Text','Source');
 source = uidropdown(left,'Items',cellstr(sources),'ValueChangedFcn',@(~,~) refreshList());
@@ -33,12 +33,15 @@ filter = uidropdown(left,'Items',{'All','Defective','Normal'}, ...
 uilabel(left,'Text','Fabric');
 fabric = uidropdown(left,'Items',[{'All'},reshape(cellstr(compose('%02d',0:6)),1,[])], ...
     'ValueChangedFcn',@(~,~) refreshList());
-list = uilistbox(left,'Items',{},'ValueChangedFcn',@(~,~) selectImage(list.Value));
+list = uilistbox(left,'Items',{},'ValueChangedFcn',@(src,~) selectImage(src.Value));
 uilabel(left,'Text','Method');
 method = uidropdown(left,'Items',cellstr(methods),'ValueChangedFcn',@(~,~) methodChanged());
 roi = uicheckbox(left,'Text','Fabric ROI','Value',false,'ValueChangedFcn',@(~,~) roiChanged());
 runButton = uibutton(left,'Text','Run','ButtonPushedFcn',@(~,~) runSelected());
 compareButton = uibutton(left,'Text','Compare all','ButtonPushedFcn',@(~,~) compareAll());
+zoomRow = uigridlayout(left,[1 2],'Padding',[0 0 0 0],'ColumnSpacing',4);
+zoomInButton = uibutton(zoomRow,'Text','Zoom in','ButtonPushedFcn',@(~,~) zoomBy(0.5));
+zoomOutButton = uibutton(zoomRow,'Text','Zoom out','ButtonPushedFcn',@(~,~) zoomBy(2));
 resetButton = uibutton(left,'Text','Reset zoom','ButtonPushedFcn',@(~,~) resetZoom());
 fullButton = uibutton(left,'Text','Open full figure','Enable','off', ...
     'ButtonPushedFcn',@(~,~) openFullFigure());
@@ -55,7 +58,7 @@ compareTitles = ["Original","Ground truth",methods + " overlay"];
 
 app = struct('figure',fig,'source',source,'openFileButton',openFileButton,'filter',filter, ...
     'fabric',fabric,'imageList',list,'method',method,'roi',roi,'runButton',runButton, ...
-    'compareButton',compareButton,'resetZoomButton',resetButton,'openFullFigureButton',fullButton, ...
+    'compareButton',compareButton,'zoomInButton',zoomInButton,'zoomOutButton',zoomOutButton,'resetZoomButton',resetButton,'openFullFigureButton',fullButton, ...
     'status',status,'tabs',tabs,'singleAxes',singleAxes,'compareAxes',compareAxes, ...
     'singleMetrics',singleMetrics,'compareMetrics',compareMetrics, ...
     'selectImage',@selectImage,'runSelected',@runSelected,'compareAll',@compareAll);
@@ -391,6 +394,24 @@ end
             return;
         end
         limits = { [0.5 size(raw,2)+0.5], [0.5 size(raw,1)+0.5] };
+        set([singleAxes(1),compareAxes(1)],{'XLim','YLim'},repmat(limits,2,1));
+    end
+
+    function zoomBy(factor)
+        % Halve or double the visible region around its center, keeping pixels square.
+        if isempty(raw)
+            return;
+        end
+        ax = singleAxes(1);
+        if tabs.SelectedTab == compareTab
+            ax = compareAxes(1);
+        end
+        full = [size(raw,2) size(raw,1)];
+        span = [diff(ax.XLim) diff(ax.YLim)] * factor;
+        span = min(max(span,full / 16),full);
+        middle = [mean(ax.XLim) mean(ax.YLim)];
+        low = min(max(middle - span / 2,0.5),full + 0.5 - span);
+        limits = {[low(1) low(1)+span(1)], [low(2) low(2)+span(2)]};
         set([singleAxes(1),compareAxes(1)],{'XLim','YLim'},repmat(limits,2,1));
     end
 
