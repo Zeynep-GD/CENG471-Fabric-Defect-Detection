@@ -57,11 +57,20 @@ end
 % Pixels between windows start at zero if a custom stride exceeds the window size.
 w = double(cfg.glcm.windowSizePx);
 score = zeros(size(I));
+% With the ROI on, a window crossing its border would copy edge texture inside.
+inside = true(numel(starts.rowStarts), numel(starts.colStarts));
+if expectedPolicy ~= "full-image"
+    excluded = integralImage(double(~detectFabricROI(I, cfg)));
+    r = starts.rowStarts; k = starts.colStarts;
+    inside = excluded(r + w, k + w) - excluded(r, k + w) - excluded(r + w, k) + excluded(r, k) == 0;
+end
 for c = 1:numel(starts.colStarts)
     cols = starts.colStarts(c) + (0:w - 1);
     for r = 1:numel(starts.rowStarts)
         rows = starts.rowStarts(r) + (0:w - 1);
-        score(rows, cols) = max(score(rows, cols), windowScores(r, c));
+        if inside(r, c)
+            score(rows, cols) = max(score(rows, cols), windowScores(r, c));
+        end
     end
 end
 % Threshold the raw score. The shared pipeline handles mask cleanup.

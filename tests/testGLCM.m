@@ -174,8 +174,10 @@ ref.glcm.roiPolicy = "edge-plateau-v1";
 on = runDetection(I, 'glcm', cfg, ref);
 roi = detectFabricROI(I, cfg);
 assert(~any(roi(:, 1:20), 'all') && any(off.mask(~roi)));
-assert(isequal(on.rawMask, off.rawMask) && isequal(on.score, off.score));
-assert(isequal(on.mask, off.mask & roi));
+% Windows crossing the ROI border no longer paint scores, so edge texture
+% cannot reach fabric pixels and the score never exceeds the full-image one.
+assert(all(on.score(:) <= off.score(:)) && all(on.score(:, 1:20) == 0, 'all'));
+assert(~any(on.rawMask(:, 1:20), 'all') && ~any(on.mask(~roi)));
 cfg.general.useFabricROI = false;
 assertRejects(@() detectGLCM(I, cfg, ref), 'detectGLCM:IncompatibleReference');
 end
