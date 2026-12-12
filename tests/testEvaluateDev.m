@@ -18,6 +18,7 @@ summary = evaluateDev('Methods',methods,'OutputFolder',out);
 files = ["per_image.csv","summary.csv","summary_by_fabric.csv","protocol.txt"];
 assert(all(isfile(fullfile(out,files))));
 assert(~isfile(fullfile(out,'errors.csv')));
+assert(~isfile(fullfile(out,'thresholds.csv')));
 assert(~isfolder(fullfile(fixture,'results','calibration')));
 
 images = readImageCsv(fullfile(out,'per_image.csv'));
@@ -54,6 +55,7 @@ assert(isequaln(byFabric.microIoU,summary.microIoU) || ...
 protocol = fileread(fullfile(out,'protocol.txt'));
 assert(contains(protocol,'Development data only. Held-out test split not used.'));
 assert(contains(protocol,'Common fabric ROI: off'));
+assert(~contains(protocol,'Threshold quantile:'));
 assert(~any(contains(protocol,manifest.image_id(manifest.split == "test"))));
 normalDev = manifest.image_id(manifest.split == "dev" & manifest.is_defective == 0);
 calibrationIds = setdiff(normalDev,images.image_id);
@@ -75,6 +77,22 @@ assert(all(roiImages.TP + roiImages.FN == roiImages.gtPx));
 assert(all(roiImages.FP + roiImages.TN == 64*128 - roiImages.gtPx));
 assert(all(roiSummary.roiExcludedGtPx(roiSummary.excluded == "") == 144));
 assert(all(roiSummary.roiExcludedGtPx(roiSummary.excluded ~= "") == 0));
+
+checkThresholdQuantile(fixture);
+quantileOut = fullfile(fixture,'quantile');
+quantileSummary = evaluateDev('Methods',methods,'ThresholdQuantile',0.99, ...
+    'UseROI',true,'MaxImages',2,'OutputFolder',quantileOut);
+assert(all(quantileSummary.imageCount(quantileSummary.excluded == "") == 2));
+assert(~isfile(fullfile(quantileOut,'errors.csv')));
+thresholdPath = fullfile(quantileOut,'thresholds.csv');
+opts = detectImportOptions(thresholdPath,'Delimiter',',');
+thresholds = readtable(thresholdPath,setvartype(opts,{'method','fabric_type'},'string'));
+assert(isequal(thresholds.Properties.VariableNames,{'method','fabric_type','quantile','threshold'}));
+assert(isequal(thresholds.method,methods') && all(thresholds.fabric_type == "00"));
+assert(all(thresholds.quantile == 0.99));
+assert(all(isfinite(thresholds.threshold) & thresholds.threshold >= 0));
+assert(thresholds.threshold(thresholds.method == "baseline") <= 1);
+assert(contains(fileread(fullfile(quantileOut,'protocol.txt')),'Threshold quantile: 0.99'));
 
 warningId = 'evaluateDev:MissingRevisedReference';
 warningState = warning('query',warningId);
@@ -113,7 +131,8 @@ function manifest = makeFixture(root,fixture)
 copyfile(fullfile(root,'config'),fullfile(fixture,'config'));
 copyfile(fullfile(root,'src'),fullfile(fixture,'src'));
 mkdir(fullfile(fixture,'experiments'));
-for file = ["evaluateDev.m","splitGaborDevelopment.m","calibrateGabor.m","calibrateGLCM.m"]
+for file = ["evaluateDev.m","splitGaborDevelopment.m","calibrateGabor.m","calibrateGLCM.m", ...
+        "calibrateThreshold.m"]
     copyfile(fullfile(root,'experiments',file),fullfile(fixture,'experiments'));
 end
 mkdir(fullfile(fixture,'dataset','ground_truth_binary'));
@@ -151,6 +170,21 @@ end
 writeGarbage(fullfile(fixture,mask_path(17)));
 manifest = table(image_id,image_path,mask_path,fabric_type,is_defective,split);
 writetable(manifest,fullfile(fixture,'dataset','manifest.csv'));
+end
+
+function checkThresholdQuantile(fixture)
+%CHECKTHRESHOLDQUANTILE Check the rank of known residuals from two images.
+
+addpath(fullfile(fixture,'src'),fullfile(fixture,'config'));
+cfg = defaultConfig();
+cfg.preprocessing.useGaussian = false;
+cfg.baseline.backgroundWindowSizePx = 3;
+paths = fullfile(fixture,["flat.png","impulse.png"]);
+imwrite(uint8([0 0 0]),paths(1));
+imwrite(uint8([0 255 0]),paths(2));
+% The sorted residuals are [0, 0, 0, 1/3, 1/3, 2/3].
+assert(calibrateThreshold('baseline',cfg,[],paths,0.55) == double(single(1/3)));
+assert(calibrateThreshold('baseline',cfg,[],paths,0.9) == double(single(2/3)));
 end
 
 function checkGLCMCalibration(fixture,manifest,normalId)

@@ -1,7 +1,8 @@
 function summary = evaluateDev(varargin)
-%EVALUATEDEV Score fixed detector configurations on held-out development rows.
+%EVALUATEDEV Score detector configurations on held-out development rows.
 % Methods selects detectors, MaxImages caps evaluation, and OutputFolder sets the run directory.
 % UseROI enables the common fabric ROI for baseline, Gabor and GLCM.
+% ThresholdQuantile calibrates these detectors on each fabric's normal reference images.
 
 root = fileparts(fileparts(mfilename('fullpath')));
 supported = ["baseline","gabor","gabor_revised","glcm"];
@@ -15,11 +16,14 @@ addParameter(parser,'Methods',supported,@(x) isstring(x) && isvector(x) && ...
 addParameter(parser,'MaxImages',Inf,@(x) isnumeric(x) && isreal(x) && ...
     isscalar(x) && x >= 1 && x == fix(x));
 addParameter(parser,'UseROI',false,@(x) islogical(x) && isscalar(x));
+addParameter(parser,'ThresholdQuantile',[],@(x) isequal(x,[]) || ...
+    (isnumeric(x) && isreal(x) && isscalar(x) && x > 0 && x < 1));
 addParameter(parser,'OutputFolder',defaultFolder,@(x) ...
     (ischar(x) && isrow(x) && ~isempty(x)) || ...
     (isstring(x) && isscalar(x) && ~ismissing(x) && strlength(x) > 0));
 parse(parser,varargin{:});
 methods = reshape(parser.Results.Methods,1,[]);
+quantile = parser.Results.ThresholdQuantile;
 out = parser.Results.OutputFolder;
 if isfolder(out) || isfile(out)
     error('evaluateDev:OutputFolderExists','Output path already exists: %s',out);
@@ -70,12 +74,39 @@ errors = table('Size',[pairCount 5],'VariableTypes',repmat({'string'},1,5), ...
     'VariableNames',{'image_id','fabric_type','method','identifier','message'});
 scoredCount = 0;
 errorCount = 0;
+if ~isempty(quantile)
+    fabrics = unique(calibration.fabric_type);
+    [~,fabricIndices] = ismember(evaluation.fabric_type,fabrics);
+    thresholds = table('Size',[0 4],'VariableTypes',{'string','string','double','double'}, ...
+        'VariableNames',{'method','fabric_type','quantile','threshold'});
+end
 for method = methods
+    calibrate = ~isempty(quantile) && method ~= "gabor_revised";
     setupError = [];
     try
         [detector,cfgMethod,refs] = methodSetup(method,cfg,calibration.image_id,revisedPath);
     catch exception
+        if calibrate
+            rethrow(exception);
+        end
         setupError = exception;
+    end
+    if calibrate
+        fabricCfgs = cell(numel(fabrics),1);
+        thresholdField = 'scoreThreshold';
+        if method == "baseline"
+            thresholdField = 'residualThreshold';
+        end
+        for f = 1:numel(fabrics)
+            fabric = fabrics(f);
+            paths = fullfile(root,calibration.image_path(calibration.fabric_type == fabric));
+            ref = fabricReference(method,refs,fabric,calibration);
+            threshold = calibrateThreshold(method,cfgMethod,ref,paths,quantile);
+            cfgFabric = cfgMethod;
+            cfgFabric.(char(method)).(thresholdField) = threshold;
+            fabricCfgs{f} = cfgFabric;
+            thresholds(end + 1,:) = {method,fabric,double(quantile),threshold}; %#ok<AGROW>
+        end
     end
     for j = 1:height(evaluation)
         row = evaluation(j,:);
@@ -84,7 +115,11 @@ for method = methods
                 rethrow(setupError);
             end
             ref = fabricReference(method,refs,row.fabric_type,calibration);
-            scores = scoreImage(root,row,detector,cfgMethod,ref);
+            cfgImage = cfgMethod;
+            if calibrate
+                cfgImage = fabricCfgs{fabricIndices(j)};
+            end
+            scores = scoreImage(root,row,detector,cfgImage,ref);
             perImage(scoredCount + 1,:) = [ ...
                 {row.image_id,row.fabric_type,logical(row.is_defective),method},scores,{""}];
             scoredCount = scoredCount + 1;
@@ -105,7 +140,10 @@ if errorCount > 0
 end
 writetable(summary,fullfile(out,'summary.csv'));
 writetable(byFabric,fullfile(out,'summary_by_fabric.csv'));
-writeProtocol(root,out,calibration,evaluation,methods,skipped,errorCount,useROI);
+if ~isempty(quantile)
+    writetable(thresholds,fullfile(out,'thresholds.csv'));
+end
+writeProtocol(root,out,calibration,evaluation,methods,skipped,errorCount,useROI,quantile);
 
 fprintf('Development evaluation: %d scored image-method pairs, %d errors.\n',scoredCount,errorCount);
 disp(summary(summary.excluded == "",{'method','imageCount','errorCount','microF1','microIoU', ...
@@ -251,7 +289,7 @@ group = table(method,excluded,plannedImageCount,imageCount,defectiveImageCount, 
     defectiveImageDetectionRate,normalImageFalseAlarmRate,regionRecall,meanRuntimeSec,roiExcludedGtPx);
 end
 
-function writeProtocol(root,out,calibration,evaluation,methods,skipped,errorCount,useROI)
+function writeProtocol(root,out,calibration,evaluation,methods,skipped,errorCount,useROI,quantile)
 %WRITEPROTOCOL Record the inputs and environment for this development run.
 
 [fid,message] = fopen(fullfile(out,'protocol.txt'),'w');
@@ -263,6 +301,9 @@ if useROI
     roiStatus = 'on';
 end
 fprintf(fid,'Common fabric ROI: %s\n',roiStatus);
+if ~isempty(quantile)
+    fprintf(fid,'Threshold quantile: %.16g\n',quantile);
+end
 fprintf(fid,'MATLAB version: %s\nDate: %s\nGit short commit: %s\n', ...
     version,char(datetime('now')),gitCommit(root));
 fprintf(fid,'Methods run: %s\nMethods skipped: %s\nImage-method errors: %d\n', ...
