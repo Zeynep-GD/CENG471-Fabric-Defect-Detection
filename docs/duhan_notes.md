@@ -39,3 +39,31 @@ Use this template for dataset preparation, preprocessing, baseline detection, mo
 **Smoke test, four development images only (not an evaluation, no tuning).** `0002_002_00` and `0073_010_03`: nothing detected (TP 0). `0014_006_02`: 1,020 px predicted, TP 0. Normal image `0001_000_02` (also part of the reference): 59,392 false-positive px, likely the fabric-edge transition. The first version therefore detects poorly; the held-out test set was not used.
 
 **Next.** Shared development protocol for the three methods, a common ROI decision, and thresholds derived only from normal development images.
+
+## 2026-12-12 — First development comparison (no tuning)
+
+Run by Claude at Duhan's request with `evaluateDev()` (commit `ba8143b`): 91 development images (63 defective, 28 normal held out from calibration), references from 8 normal images per fabric, 0 errors. Revised Gabor was skipped because its MAT-file has not been generated here. Outputs are local under `results/metrics/dev_eval/run_20261212_142528/`.
+
+| Method | Micro F1 | Macro F1 | Normal FP pixels (%) | Defective images hit | Normal images with any detection | Region recall |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 0.0300 | 0.0219 | 0.74 | 0.79 | 1.00 | 0.79 |
+| Gabor (original) | 0.0059 | 0.0072 | 0.50 | 0.29 | 1.00 | 0.34 |
+| GLCM | 0.0000 | 0.0000 | 2.42 | 0.00 | 0.57 | 0.00 |
+
+These are development results, not final test results.
+
+**GLCM diagnosis (development defects only).** No defect pixel exceeded the threshold 3 in any of 63 images (median of the maximum in-defect score 0.77, equal to the typical image median); 86.5% of predicted pixels lie within 400 px of the left or right edge. Unverified hypothesis: the non-fabric edge strip enters the reference and inflates the feature standard deviations. Next step: exclude it with the common ROI and measure again.
+
+**Correction.** `0080_036_01` belongs to the test split. It was viewed only during the annotation quality review; no parameter was chosen from it. Because it is not in development, the "excluding 0080" rows of the development summary equal the main rows.
+
+## 2026-12-12 — Optional common fabric ROI (no tuning)
+
+Codex added the switch `cfg.general.useFabricROI` (default off) to `runDetection`, GLCM calibration and detection, and `evaluateDev('UseROI',true)`, from a written brief under Duhan's direction. Claude reviewed the diff and ran all eight test groups (passed, no `checkcode` findings in the edited files). Same 91 development images, references recalibrated with the ROI:
+
+| Method | Micro F1 off → on | Normal FP pixels (%) off → on | Region recall off → on |
+|---|---|---|---|
+| Baseline | 0.0300 → 0.0319 | 0.74 → 0.64 | 0.79 → 0.79 |
+| Gabor | 0.0059 → 0.0059 | 0.50 → 0.44 | 0.34 → 0.30 |
+| GLCM | 0.0000 → 0.0070 | 2.42 → 2.15 | 0.00 → 0.33 |
+
+The ROI removed no ground-truth pixel. Normal images still all raise at least one baseline or Gabor detection. The gain is small: `detectFabricROI` removes only almost perfectly uniform side strips, so textured edge areas remain. GLCM now hits some defects, but its false-positive count also rose (1.77 M → 6.30 M pixels over all 91 images). Development results only; the test split was not used.
