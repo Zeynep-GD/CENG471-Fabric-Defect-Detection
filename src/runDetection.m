@@ -36,7 +36,12 @@ assert(isnumeric(score) && isequal(size(score), imageSize), ...
 
 mask = postprocessMask(rawMask, cfg);
 assertMask(mask, imageSize);
-if strcmp(method, 'gabor') && isfield(cfg.gabor, 'useFabricROI') && cfg.gabor.useFabricROI
+useROI = false;
+if isfield(cfg, 'general') && isfield(cfg.general, 'useFabricROI')
+    useROI = cfg.general.useFabricROI;
+    validateattributes(useROI, {'logical'}, {'scalar'}, mfilename, 'useFabricROI');
+end
+if useROI || (strcmp(method, 'gabor') && isfield(cfg.gabor, 'useFabricROI') && cfg.gabor.useFabricROI)
     roi = detectFabricROI(I, cfg);
     assertMask(roi, imageSize);
     mask = mask & roi;

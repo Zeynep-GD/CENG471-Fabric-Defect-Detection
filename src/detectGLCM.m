@@ -8,6 +8,23 @@ if ~isstruct(ref) || ~isscalar(ref) || ~all(isfield(ref, {'fabricType','glcm'}))
     error('detectGLCM:MissingReference', 'Provide one fabric reference with all required ref.glcm fields.');
 end
 texture = ref.glcm;
+expectedPolicy = "full-image";
+if isfield(cfg, 'general') && isfield(cfg.general, 'useFabricROI')
+    validateattributes(cfg.general.useFabricROI, {'logical'}, {'scalar'}, mfilename, 'useFabricROI');
+    if cfg.general.useFabricROI
+        expectedPolicy = "edge-plateau-v1";
+    end
+end
+roiPolicy = "full-image";
+if isfield(texture, 'roiPolicy')
+    roiPolicy = texture.roiPolicy;
+    if ischar(roiPolicy) && isrow(roiPolicy)
+        roiPolicy = string(roiPolicy);
+    end
+end
+if ~isequal(roiPolicy, expectedPolicy)
+    error('detectGLCM:IncompatibleReference', 'Reference calibration and detector ROI policies must match.');
+end
 featureNames = ["contrast","correlation","energy","homogeneity"];
 if ~isequal(string(texture.featureNames), featureNames) || ...
         ~isequal(texture.windowSizePx, cfg.glcm.windowSizePx) || ...

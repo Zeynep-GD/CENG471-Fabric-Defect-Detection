@@ -1,6 +1,7 @@
 function summary = evaluateDev(varargin)
 %EVALUATEDEV Score fixed detector configurations on held-out development rows.
 % Methods selects detectors, MaxImages caps evaluation, and OutputFolder sets the run directory.
+% UseROI enables the common fabric ROI for baseline, Gabor and GLCM.
 
 root = fileparts(fileparts(mfilename('fullpath')));
 supported = ["baseline","gabor","gabor_revised","glcm"];
@@ -13,6 +14,7 @@ addParameter(parser,'Methods',supported,@(x) isstring(x) && isvector(x) && ...
     ~isempty(x) && all(ismember(x,supported)) && numel(unique(x)) == numel(x));
 addParameter(parser,'MaxImages',Inf,@(x) isnumeric(x) && isreal(x) && ...
     isscalar(x) && x >= 1 && x == fix(x));
+addParameter(parser,'UseROI',false,@(x) islogical(x) && isscalar(x));
 addParameter(parser,'OutputFolder',defaultFolder,@(x) ...
     (ischar(x) && isrow(x) && ~isempty(x)) || ...
     (isstring(x) && isscalar(x) && ~ismissing(x) && strlength(x) > 0));
@@ -27,6 +29,10 @@ originalPath = path;
 restorePath = onCleanup(@() path(originalPath));
 addpath(fullfile(root,'config'),fullfile(root,'src'),fullfile(root,'experiments'));
 cfg = defaultConfig();
+useROI = parser.Results.UseROI;
+if useROI
+    cfg.general.useFabricROI = true;
+end
 manifestPath = fullfile(root,'dataset','manifest.csv');
 opts = detectImportOptions(manifestPath,'Delimiter',',');
 opts = setvartype(opts,{'image_id','image_path','mask_path','fabric_type','split'},'string');
@@ -54,10 +60,10 @@ if any(methods == "gabor_revised") && ~isfile(revisedPath)
 end
 
 pairCount = height(evaluation) * numel(methods);
-names = {'image_id','fabric_type','is_defective','method','gtPx','predictedPx', ...
+names = {'image_id','fabric_type','is_defective','method','gtPx','roiExcludedGtPx','predictedPx', ...
     'componentCount','TP','FP','FN','TN','precision','recall','f1','iou', ...
     'runtimeSec','imageDetected','overlapsGT','gtRegions','gtRegionsHit','note'};
-types = [{'string','string','logical','string'},repmat({'double'},1,12), ...
+types = [{'string','string','logical','string'},repmat({'double'},1,13), ...
     {'logical','logical','double','double','string'}];
 perImage = table('Size',[pairCount numel(names)],'VariableTypes',types,'VariableNames',names);
 errors = table('Size',[pairCount 5],'VariableTypes',repmat({'string'},1,5), ...
@@ -99,11 +105,12 @@ if errorCount > 0
 end
 writetable(summary,fullfile(out,'summary.csv'));
 writetable(byFabric,fullfile(out,'summary_by_fabric.csv'));
-writeProtocol(root,out,calibration,evaluation,methods,skipped,errorCount);
+writeProtocol(root,out,calibration,evaluation,methods,skipped,errorCount,useROI);
 
 fprintf('Development evaluation: %d scored image-method pairs, %d errors.\n',scoredCount,errorCount);
 disp(summary(summary.excluded == "",{'method','imageCount','errorCount','microF1','microIoU', ...
-    'macroF1','macroIoU','normalFalsePositivePixelPercent','regionRecall','meanRuntimeSec'}));
+    'macroF1','macroIoU','normalFalsePositivePixelPercent','regionRecall','meanRuntimeSec', ...
+    'roiExcludedGtPx'}));
 end
 
 function rows = limitEvaluation(rows,maxImages)
@@ -128,6 +135,9 @@ detector = method;
 refs = [];
 switch method
     case "gabor"
+        if isfield(cfg.general,'useFabricROI') && cfg.general.useFabricROI
+            cfg.gabor.useFabricROI = true;
+        end
         cfg.gabor.referenceImageIds = calibrationIds;
         refs = calibrateGabor(cfg);
     case "gabor_revised"
@@ -167,15 +177,20 @@ function scores = scoreImage(root,row,detector,cfg,ref)
 
 raw = imread(fullfile(root,row.image_path));
 result = runDetection(raw,detector,cfg,ref);
+roiExcludedGtPx = 0;
 if row.is_defective
     gt = imread(fullfile(root,row.mask_path));
+    if isfield(cfg,'general') && isfield(cfg.general,'useFabricROI') && cfg.general.useFabricROI
+        roi = detectFabricROI(result.processed,cfg);
+        roiExcludedGtPx = nnz(gt & ~roi);
+    end
 else
     gt = false(size(raw));
 end
 m = evaluateMetrics(result.mask,gt);
 regions = bwconncomp(gt,8);
 hits = nnz(cellfun(@(indices) any(result.mask(indices)),regions.PixelIdxList));
-scores = {nnz(gt),result.stats.totalAreaPx,result.stats.count,m.TP,m.FP,m.FN,m.TN, ...
+scores = {nnz(gt),roiExcludedGtPx,result.stats.totalAreaPx,result.stats.count,m.TP,m.FP,m.FN,m.TN, ...
     m.precision,m.recall,m.f1,m.iou,result.runtimeSec,result.stats.totalAreaPx > 0, ...
     m.TP > 0,regions.NumObjects,hits};
 end
@@ -229,19 +244,25 @@ imageCount = height(rows);
 defectiveImageCount = height(defective);
 normalImageCount = height(normal);
 errorCount = plannedImageCount - imageCount;
+roiExcludedGtPx = sum(rows.roiExcludedGtPx);
 group = table(method,excluded,plannedImageCount,imageCount,defectiveImageCount, ...
     normalImageCount,errorCount,TP,FP,FN,TN,microPrecision,microRecall,microF1,microIoU, ...
     macroF1,macroIoU,macroF1Count,macroIoUCount,normalFalsePositivePixelPercent, ...
-    defectiveImageDetectionRate,normalImageFalseAlarmRate,regionRecall,meanRuntimeSec);
+    defectiveImageDetectionRate,normalImageFalseAlarmRate,regionRecall,meanRuntimeSec,roiExcludedGtPx);
 end
 
-function writeProtocol(root,out,calibration,evaluation,methods,skipped,errorCount)
+function writeProtocol(root,out,calibration,evaluation,methods,skipped,errorCount,useROI)
 %WRITEPROTOCOL Record the inputs and environment for this development run.
 
 [fid,message] = fopen(fullfile(out,'protocol.txt'),'w');
 assert(fid >= 0,'evaluateDev:ProtocolFile','Could not open protocol.txt: %s',message);
 closeProtocol = onCleanup(@() fclose(fid));
 fprintf(fid,'Development data only. Held-out test split not used.\n');
+roiStatus = 'off';
+if useROI
+    roiStatus = 'on';
+end
+fprintf(fid,'Common fabric ROI: %s\n',roiStatus);
 fprintf(fid,'MATLAB version: %s\nDate: %s\nGit short commit: %s\n', ...
     version,char(datetime('now')),gitCommit(root));
 fprintf(fid,'Methods run: %s\nMethods skipped: %s\nImage-method errors: %d\n', ...

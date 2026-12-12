@@ -46,6 +46,11 @@ assert(strcmp(gabor.method, 'gabor'));
 assert(isequal(gabor.rawMask, rawMask) && isequal(gabor.score, score));
 assert(isequal(gabor.mask, postprocessMask(rawMask, cfg)));
 
+commonCfg = cfg;
+commonCfg.gabor.scoreThreshold = 0;
+checkCommonROI(texture, 'baseline', commonCfg, []);
+checkCommonROI(texture, 'gabor', commonCfg, ref);
+
 cfg.gabor.useFabricROI = true;
 ref.gabor.roiPolicy = "edge-plateau-v1";
 roi = detectFabricROI(texture, cfg);
@@ -69,6 +74,23 @@ checkVisualization(raw, result, gray > 0, 8);
 emptyResult = runDetection(zeros(size(gray), 'uint8'), 'baseline', cfg, []);
 checkVisualization(zeros(size(gray), 'uint8'), emptyResult, false(size(gray)), 8);
 disp('runDetection checks passed.');
+end
+
+function checkCommonROI(texture, method, cfg, ref)
+%CHECKCOMMONROI Compare absent, disabled and enabled settings on the same input.
+
+original = runDetection(texture, method, cfg, ref);
+cfg.general.useFabricROI = false;
+off = runDetection(texture, method, cfg, ref);
+assert(isequaln(rmfield(original, 'runtimeSec'), rmfield(off, 'runtimeSec')));
+cfg.general.useFabricROI = true;
+on = runDetection(texture, method, cfg, ref);
+roi = detectFabricROI(on.processed, cfg);
+assert(~any(roi(:, 1:10), 'all') && any(roi(:)));
+assert(any(off.mask(~roi)));
+assert(isequal(on.rawMask, off.rawMask) && isequal(on.score, off.score));
+assert(isequal(on.mask, off.mask & roi));
+assert(isequal(on.stats, analyzeDefects(on.mask)));
 end
 
 function assertRejects(operation, expectedIdentifier)

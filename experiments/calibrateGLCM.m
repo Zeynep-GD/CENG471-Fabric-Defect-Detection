@@ -8,6 +8,18 @@ originalPath = path;
 restorePath = onCleanup(@() path(originalPath));
 addpath(fullfile(repoRoot, 'src'));
 
+useROI = false;
+if isfield(cfg, 'general') && isfield(cfg.general, 'useFabricROI')
+    useROI = cfg.general.useFabricROI;
+    validateattributes(useROI, {'logical'}, {'scalar'}, mfilename, 'useFabricROI');
+end
+roiPolicy = "full-image";
+referenceFile = 'glcmReference.mat';
+if useROI
+    roiPolicy = "edge-plateau-v1";
+    referenceFile = 'glcmReference_roi.mat';
+end
+
 manifestPath = fullfile(repoRoot, 'dataset', 'manifest.csv');
 if ~isfile(manifestPath)
     error('calibrateGLCM:MissingManifest', 'The project dataset/manifest.csv is required.');
@@ -44,10 +56,33 @@ for f = 1:numel(fabricTypes)
         end
         % Use exactly the same preprocessing as detection.
         I = preprocessImage(imread(imagePath), cfg);
-        imageFeatures{j} = reshape(extractGLCMFeatures(I, cfg), [], 4);
+        try
+            [features, starts] = extractGLCMFeatures(I, cfg);
+        catch exception
+            if useROI && strcmp(exception.identifier, 'extractGLCMFeatures:ImageTooSmall')
+                continue;
+            end
+            rethrow(exception);
+        end
+        values = reshape(features, [], 4);
+        if useROI
+            % Count excluded pixels in each window using the padded integral image.
+            excluded = integralImage(double(~detectFabricROI(I, cfg)));
+            rows = starts.rowStarts;
+            cols = starts.colStarts;
+            w = double(cfg.glcm.windowSizePx);
+            excludedCounts = excluded(rows + w, cols + w) - excluded(rows, cols + w) ...
+                - excluded(rows + w, cols) + excluded(rows, cols);
+            values = values(excludedCounts(:) == 0, :);
+        end
+        imageFeatures{j} = values;
     end
     % Give each window equal weight and divide variance by the total window count.
     values = vertcat(imageFeatures{:});
+    if isempty(values)
+        error('calibrateGLCM:NoROIWindows', 'Fabric %s has no windows entirely inside the fabric ROI.', ...
+            fabricTypes(f));
+    end
     texture.mean = mean(values, 1);
     texture.std = std(values, 1, 1);
     texture.featureNames = ["contrast","correlation","energy","homogeneity"];
@@ -59,6 +94,7 @@ for f = 1:numel(fabricTypes)
     texture.referenceImageCount = height(images);
     texture.windowCount = size(values, 1);
     texture.preprocessing = cfg.preprocessing;
+    texture.roiPolicy = roiPolicy;
     glcmReference(f).fabricType = fabricTypes(f);
     glcmReference(f).glcm = texture;
     fprintf('Fabric %s: %d normal development images, %d windows.\n', ...
@@ -71,11 +107,11 @@ if ~subset
     if ~isfolder(output)
         mkdir(output);
     end
-    filename = fullfile(output, 'glcmReference.mat');
+    filename = fullfile(output, referenceFile);
     if ~isfile(filename)
         save(filename, 'glcmReference');
     else
-        fprintf('Existing glcmReference.mat preserved.\n');
+        fprintf('Existing %s preserved.\n', referenceFile);
     end
 end
 fprintf('GLCM calibration completed in %.3f seconds.\n', toc(elapsed));

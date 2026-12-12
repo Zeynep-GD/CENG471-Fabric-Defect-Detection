@@ -13,6 +13,7 @@ cfg = defaultConfig();
 testQuantizationAndHandExample(cfg);
 testToolboxAgreement(cfg);
 testDetector(cfg);
+testROIPolicy(cfg);
 
 largeImage = rand(256, 4096);
 timer = tic;
@@ -148,6 +149,35 @@ incompatible.preprocessing.useGaussian = true;
 assertRejects(@() detectGLCM(I, incompatible, ref), 'detectGLCM:IncompatibleReference');
 assertRejects(@() detectGLCM(I(1:31,:), cfg, ref), 'extractGLCMFeatures:ImageTooSmall');
 assertRejects(@() extractGLCMFeatures(I(:,1:31), cfg), 'extractGLCMFeatures:ImageTooSmall');
+end
+
+function testROIPolicy(cfg)
+%TESTROIPOLICY Check reference compatibility and the final mask at a fabric edge.
+
+cfg.preprocessing.useGaussian = false;
+cfg.glcm.scoreThreshold = 0;
+I = 0.375 + 0.25 * rand(48, 80);
+I(:, 1:20) = 1;
+ref = makeReference(cfg, reshape(extractGLCMFeatures(I(:, 21:end), cfg), [], 4), "fabric-only");
+original = runDetection(I, 'glcm', cfg, ref);
+cfg.general.useFabricROI = false;
+ref.glcm.roiPolicy = "full-image";
+off = runDetection(I, 'glcm', cfg, ref);
+assert(isequaln(rmfield(original, 'runtimeSec'), rmfield(off, 'runtimeSec')));
+
+cfg.general.useFabricROI = true;
+assertRejects(@() detectGLCM(I, cfg, ref), 'detectGLCM:IncompatibleReference');
+legacyRef = ref;
+legacyRef.glcm = rmfield(legacyRef.glcm, 'roiPolicy');
+assertRejects(@() detectGLCM(I, cfg, legacyRef), 'detectGLCM:IncompatibleReference');
+ref.glcm.roiPolicy = "edge-plateau-v1";
+on = runDetection(I, 'glcm', cfg, ref);
+roi = detectFabricROI(I, cfg);
+assert(~any(roi(:, 1:20), 'all') && any(off.mask(~roi)));
+assert(isequal(on.rawMask, off.rawMask) && isequal(on.score, off.score));
+assert(isequal(on.mask, off.mask & roi));
+cfg.general.useFabricROI = false;
+assertRejects(@() detectGLCM(I, cfg, ref), 'detectGLCM:IncompatibleReference');
 end
 
 function ref = makeReference(cfg, values, ids)
