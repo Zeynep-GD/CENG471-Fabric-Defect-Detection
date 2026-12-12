@@ -838,3 +838,159 @@ Kaynak yorumu değerleri geliştirme için geçici başlangıç noktaları olara
 
 AI araçları Claude ve Codex, proje kodu ve bu çalışma kılavuzunun hazırlanması sürecinde yardımcı olarak kullanıldı. Geliştirme günlüğü kod yazımı, inceleme ve önceki MATLAB kontrollerindeki katkıları açıklar. Bu kılavuz kaynak kod ve yazılı kayıtlardan hazırlandı. Duhan savunmadan önce kılavuzdaki her iddiayı gerçek kodu okuyarak bizzat doğrulamalı ve hesabı kendi cümleleriyle açıklayabilmelidir. [Geliştirme günlüğü](duhan_notes.md)
 
+## Geliştirilmiş yöntem (Improved)
+
+Bu bölüm, mevcut yöntemlerin geliştirme (`dev`) kümesindeki zayıf sonuçlarını iyileştirmek için eklenen beş parçayı sözlü savunma için sade biçimde özetler. `docs/report/dev_results_tables.md` dosyasındaki `dev` sonuçlarına göre (test kümesi kullanılmadan, seed 42, 63 kusurlu + 28 normal görüntü):
+
+- `baseline`: Precision `0.0161`, Recall `0.2133`, F1 `0.0300`, IoU `0.0152`, Region recall `0.789`, kusurlu görüntü yakalama `0.79`, normal görüntü alarmı `1.00`.
+- `gabor`: Precision `0.0030`, Recall `0.1930`, F1 `0.0059`, IoU `0.0029`, Region recall `0.342`, kusurlu görüntü yakalama `0.29`, normal görüntü alarmı `1.00`.
+- `glcm`: Precision `0.0000`, Recall `0.0000`, F1 `0.0000`, IoU `0.0000`, Region recall `0.000`, kusurlu görüntü yakalama `0.00`, normal görüntü alarmı `0.57`.
+- `improved`: Precision `0.0873`, Recall `0.0816`, F1 `0.0844`, IoU `0.0441`, Region recall `0.355`, kusurlu görüntü yakalama `0.32`, normal görüntü alarmı `0.14` (`4/28`).
+
+Üç farklı kalibrasyon bölünmesinde taranan `48` varyant arasında seçim kuralı normal alarm `<= 0.30`, region recall `>= 0.35` ve en yüksek F1 olarak uygulanmıştır. Bu kuralı sağlayan en iyi varyant `s2 q0.9999 open1min20` olmuştur (ortalama F1 `0.0817`, sd `0.0018`, kod `010` hariç F1 `0.1205`, Recall `0.086`, Region recall `0.377`, Normal alarm `0.18`). Karşılaştırma için `s1 q0.9999 open0min20` daha yüksek F1 (`0.1066`) verse de Region recall `0.197` ile `0.35` alt sınırının altında kalmış; `s124 q0.9999 open1min20` ise Region recall `0.478` sağlasa da Normal alarm `0.61` ile `0.30` üst sınırını aşmıştır.
+
+### `src/detectFabricROIv2.m`
+
+#### Ne yapar?
+Satır 9–62 arasında, `[0,1]` aralığında 2B gri `double` görüntü `I` ve `cfg.improved.roi` ayarlarını alarak aynı boyutta `logical` bir `roi` maskesi üretir. Amacı, rulo görüntüsünün sol ve sağ kenarlarındaki dokusu ortadaki kumaştan farklı şeritleri (kumaş kenarı veya arka planı) maskeden çıkarmaktır. Görüntüyü `b = cfg.improved.roi.blockWidthPx` genişliğinde `n = floor(width/b)` sütun bloğuna böler. Eğer `n < 8` ise görüntü merkezi kestirmek için çok dar kabul edilir ve tümü `true` maske döner. Aksi halde her bloktan 4 özellik çıkarılır, görüntünün orta kısmı referans alınır ve merkezden belirgin biçimde ayrılan bloklar olağandışı (`unusual`) işaretlenir. Ardından önce sol kenardan, sonra sağ kenardan içeri doğru en fazla `round(maxTrimFraction * n)` blok boyunca ilerlenir; art arda `normalRunBlocks` normal blok görülmeden önceki son olağandışı bloğa kadar olan kısım (artı `marginPx` güvenlik payı) `false` yapılır. Olağandışı blok bulunmayan kenar tamamen korunur.
+
+#### Matematik
+1. Yüksek geçiren görüntü: `highPass = I - imgaussfilt(I, 8, 'Padding', 'replicate')`.
+2. Her `k = 1..n` sütun bloğu `P = I(:, cols)` ve `Q = highPass(:, cols)` için 4 özellik vektörü `F(k,:)`:
+   - Ortalama parlaklık: `mean(P(:))`
+   - Yüksek geçiren kontrast yayılımı: `std(Q(:))`
+   - Yatay komşu farkı ortalaması: `mean(abs(diff(P, 1, 2)), 'all')`
+   - Dikey komşu farkı ortalaması: `mean(abs(diff(P, 1, 1)), 'all')`
+3. Orta dilim referansı: `middle = F(round(n*0.3):round(n*0.8), :)`.
+4. Sağlam merkez ve ölçek (medyan / MAD karşılaştırması):
+   - `center = median(middle, 1)`
+   - `MAD = median(abs(middle - center), 1)`
+   - `scale = max(1.4826 * MAD, [0.08 0.2 0.2 0.2] .* max(center, 1e-3))`
+   Burada `1.4826 * MAD` aykırı değerlere dayanıklı yayılım kestirimidir; görece alt sınır ise çok düzgün kumaşlarda ölçek küçüldüğünde normal blokların yanlış işaretlenmesini önler.
+5. Olağandışı blok koşulu: dört özellikten herhangi biri için `abs(F(k,j) - center(j)) / scale(j) > tolerance` ise `unusual(k) = true`.
+6. Kırpma genişliği: ilgili kenarda `last > 0` ise `cut = min(width, last * b + marginPx)` sütun kırpılır (solda `1:cut`, sağda `width - cut + 1 : width`).
+
+#### Neden gerekliydi?
+Rulo görüntülerinde kumaşın yanındaki kenar veya arka plan şeritleri detektörde yoğun yanlış alarmlara yol açar. `docs/report/dev_results_tables.md` içindeki ROI çıkarım (ablation) tablosunda (DoG detektörü, seed 42, 91 görüntü):
+- ROI yok (`none`): Micro F1 `0.0913`, Precision `0.2130`, Recall `0.0581`, Region recall `0.171`, Normal alarm `10/28`.
+- Önceki ROI (`previous ROI`): Micro F1 `0.0690`, Precision `0.2644`, Recall `0.0397`, Region recall `0.171`, Normal alarm `0/28`.
+- Uyarlamalı ROI (`adaptive ROI` / `detectFabricROIv2`): Micro F1 `0.0844`, Precision `0.0873`, Recall `0.0816`, Region recall `0.355`, Normal alarm `4/28`.
+
+Bu sonuçlar uyarlamalı ROI'nin önceki ROI'ye göre bölge yakalama oranını (`0.171` → `0.355`) iki katından fazla artırdığını, piksel Recall'u yükselttiğini (`0.0397` → `0.0816`) ve ROI'siz duruma kıyasla normal alarmları `10/28`'den `4/28`'e indirdiğini gösterir.
+
+#### Sınırlılıklar
+- Kod yorumunda da belirtildiği gibi, kenara yakın gerçek kusurlar kırpılan yan şerit veya `marginPx` payı içinde kalırsa kaybedilebilir.
+- Yalnızca sol ve sağ sütun şeritlerini kırpar; üst ve alt kenarlara müdahale etmez.
+- `round(n*0.3):round(n*0.8)` aralığının normal kumaşı temsil ettiği varsayılır; merkezde çok büyük kusur veya bozulma varsa medyan/MAD referansı etkilenebilir.
+- `n < 8` olan dar görüntülerde hiç kırpma yapılmaz; `width` değerinin `b` ile tam bölünmeyen son artan sütunları blok özellikleri `F`'ye dahil edilmez.
+- ROI ablation tablosunda önceki ROI'ye göre Precision daha düşüktür (`0.0873` vs `0.2644`) ve normal görüntülerde `0/28` yerine `4/28` alarm oluşmuştur.
+
+#### Olası 3 hoca sorusu ve kısa cevapları
+- **Neden ortalama ve standart sapma yerine medyan ve `1.4826 * MAD` kullanılıyor?** Orta bölgede birkaç kusurlu veya bozuk blok olsa bile medyan ve MAD bundan kolay etkilenmez; `1.4826` katsayısı MAD değerini normal dağılımdaki standart sapma ölçeğine eşler.
+- **`scale` hesabındaki `[0.08 0.2 0.2 0.2] .* max(center, 1e-3)` alt sınırı ne işe yarar?** Çok homojen kumaşlarda orta blokların MAD değeri sıfıra yaklaşabilir; bu görece taban olmasa çok küçük doğal farklar bile toleransı aşıp gereksiz kırpma yaptırır.
+- **Kenara yakın gerçek bir kusur varsa bu algoritma ne yapar?** Kusur kenardaki olağandışı blokların veya `marginPx` ek payının içinde kalırsa `false` olarak kırpılır ve tespit dışı kalabilir; bu tasarımın bilinen bir ödünleşimidir.
+
+### `src/improvedScore.m`
+
+#### Ne yapar?
+Satır 1–13 arasında tek bir gri `double` görüntü `I` ve `cfg` alıp bant geçiren skor haritası `score` ile `roi` maskesini döndürür. Önce `roi = detectFabricROIv2(I, cfg)` çağırır. Sonra `cols = find(roi(1,:))` ile tutulan kumaş sütunlarını seçer ve `J = I(:, cols)` alt görüntüsünü keser. İki farklı `sigma` ile Gauss yumuşatmasının mutlak farkını yalnızca bu `J` alt görüntüsü üzerinde hesaplar, ardından `zeros(size(I))` matrisinin yalnız `cols` sütunlarına yazar; böylece ROI dışındaki sütunlar tam `0` kalır.
+
+#### Matematik
+Tutulan kumaş alt görüntüsü `J = I(:, cols)` ve `sigma = cfg.improved.sigmaPx` için Fark-of-Gaussians (Difference of Gaussians, DoG) tepkisi:
+
+- `response = abs(imgaussfilt(J, sigma(1), 'Padding', 'symmetric') - imgaussfilt(J, sigma(2), 'Padding', 'symmetric'))`
+- Tam görüntü skoru: `score(:, cols) = response`, `cols` dışındaki tüm sütunlarda `score = 0`.
+
+Bu ifade bir bant geçiren (band-pass) filtredir (`detectImproved.m` satır 3–4): küçük `sigma` yüksek frekanslı piksel gürültüsünü yumuşatır, büyük `sigma` düşük frekanslı yavaş aydınlanma değişimlerini yakalar. İkisinin farkı alındığında hem gürültü hem yavaş parlaklık eğimi bastırılır, orta ölçekteki leke ve kusurlar öne çıkar. `abs(...)` sayesinde kumaştan hem daha parlak hem daha koyu kusurlar pozitif skor verir. `'Padding', 'symmetric'` kenar dışını ayna yansımasıyla doldurur.
+
+#### Neden gerekliydi?
+Satır 5 yorumunun vurguladığı gibi, filtrelemenin tüm görüntü yerine **yalnızca tutulan kumaş sütunlarında (`J`)** yapılması şarttır. Eğer Gauss filtreleri tam görüntü `I` üzerinde çalıştırılıp sonra maskelenseydi, büyük `sigma` çekirdeği ROI dışındaki kumaş kenarını veya arka planı içeriye sızdırır ve ROI sınırının hemen içinde sahte yüksek skorlar üretirdi. Ayrıca DoG, tek yerel ortalama farkına kıyasla piksel gürültüsü ile yavaş aydınlanma değişimini birlikte bastırır.
+
+#### Sınırlılıklar
+- `cols = find(roi(1,:))` ifadesi ROI'nin tüm satırlarda aynı sütunları koruduğunu (dikey şerit kırpması) varsayar; keyfi 2B şekilli bir ROI ile doğrudan çalışmaz.
+- Yönden bağımsız (izotropik) ve tek bir `(sigma(1), sigma(2))` ölçek çiftine dayalı leke tepkisi üretir; bu ölçek bandının dışındaki çok ince, çok geniş veya yönlü doku kusurlarında zayıf tepki verebilir.
+- `roi(1,:)` tamamen `false` olursa `cols` boş kalır; bu işlev içinde boş `cols` için ayrı bir koruma yoktur.
+
+#### Olası 3 hoca sorusu ve kısa cevapları
+- **Gauss filtreleri neden tam görüntü `I` yerine sadece `J = I(:, cols)` üzerinde uygulanıyor?** ROI dışındaki kumaş kenarı veya arka plan değerlerinin Gauss çekirdeğiyle ROI içine sızıp sınırda yanlış yüksek skor oluşturmasını önlemek için.
+- **DoG neden bant geçiren filtre olarak anlatılır?** Küçük `sigma` piksel düzeyindeki gürültüyü, büyük `sigma` yavaş aydınlanma değişimlerini bastırır; farkları aradaki uzamsal ölçekteki kusurları geçirir.
+- **Neden farkın mutlak değeri (`abs`) alınır?** Kusur normal kumaştan hem daha koyu hem daha parlak olabilir; mutlak değer iki yönlü sapmayı tek pozitif skor ölçeğine toplar.
+
+### `src/detectImproved.m`
+
+#### Ne yapar?
+Satır 1–25 arasında `[0,1]` aralığında gri `double` görüntü `I`, `cfg` ve tek kumaşlık referans `ref` alarak ham kusur maskesi `mask` ve skor haritası `score` döndürür. Önce `I`'yı ve `ref.improved` alanının varlığını denetler (`detectImproved:MissingReference`). Ardından referanstaki `model.settings` ile mevcut `cfg.improved` ayarlarının (`quantile` ve `referenceImageIds` alanları hariç) birebir eşleştiğini (`detectImproved:IncompatibleSettings`), `model.preprocessing` ile `cfg.preprocessing` eşleştiğini (`detectImproved:IncompatiblePreprocessing`) ve `model.threshold` değerinin sonlu, negatif olmayan skaler olduğunu doğrular. Son olarak `improvedScore(I, cfg)` ile skor ve ROI'yi alır, eşiği uygulayarak ham maskeyi döndürür.
+
+#### Matematik
+- Skor haritası: `[score, roi] = improvedScore(I, cfg)`.
+- Eşikleme kuralı: `mask = (score > ref.improved.threshold) & roi`.
+
+Eşik (`ref.improved.threshold`) o kumaşın normal geliştirme görüntülerinden hesaplanmış yüksek bir kantildir. Kesin büyüklük (`>`) kullanıldığı için skoru eşiğe tam eşit olan pikseller kusur sayılmaz.
+
+#### Neden gerekliydi?
+`docs/report/dev_results_tables.md` verilerine göre (seed 42, 63 kusurlu + 28 normal görüntü) önceki yöntemler geliştirme kümesinde yüksek yanlış alarm veya sıfır yakalama sorunu yaşıyordu: `baseline` (F1 `0.0300`, Precision `0.0161`) ve `gabor` (F1 `0.0059`, Precision `0.0030`) tüm normal görüntülerde (`1.00`) alarm veriyor, `glcm` ise `0.0000` F1 ve `0.0000` Recall ile hiç kusur yakalayamıyordu (normal alarm `0.57`). `detectImproved`, uyarlamalı ROI + DoG skoru + kumaşa özel kantil eşiğiyle aynı kümede en yüksek F1 (`0.0844`), Precision (`0.0873`), IoU (`0.0441`) ve en düşük normal alarm oranına (`0.14`, `4/28`) ulaşmıştır (`Region recall = 0.355`, kusurlu görüntü yakalama `0.32`).
+
+#### Sınırlılıklar
+- `docs/report/dev_results_tables.md` sonuçları başarımın hâlâ mütevazı ve kumaş/kusur türüne çok duyarlı olduğunu gösterir: genel Recall `0.0816`, kusurlu görüntü yakalama oranı `0.32`'dir.
+- Kumaş bazında sonuçlar dengesizdir: Kumaş 2'de F1 `0.256` (Recall `0.451`, yakalama `6/23`), Kumaş 3'te Precision `0.308` ancak Recall `0.008` (yakalama `9/18`), Kumaş 1'de yakalama `5/7` (F1 `0.017`); buna karşılık Kumaş 0 (`0/4`), Kumaş 4 (`0/6`), Kumaş 5 (`0/1`) ve Kumaş 6'da (`0/4`) hiç kusurlu görüntü yakalanamamıştır.
+- Normal alarmların tamamı (`4/4`) Kumaş 5'te gerçekleşmiştir; diğer tüm kumaşlarda normal alarm `0/4`'tür.
+- Kusur kodlarına göre `006` (`6/6`), `002` (`3/6`) ve `016` (`1/1`) kodlarında iyi sonuç verse de `019` (`4/24`, 696 GT pikseli), `022` (`1/4`), `023` (`0/3`), `025` (`0/3`, 64 GT pikseli), `027` (`0/1`) ve `029` (`0/1`) kodlarında zayıf veya sıfır yakalama göstermiştir.
+- Kumaşa özel ve ayarları birebir uyumlu bir referans gerektirir; DoG, ROI veya ön işleme değiştiğinde yeniden kalibrasyon gerekir. Morfolojik temizlik bu dosyada değil ortak boru hattında yapılır.
+
+#### Olası 3 hoca sorusu ve kısa cevapları
+- **Ayar uyumu denetlenirken `cfg.improved` içinden neden `quantile` ve `referenceImageIds` çıkarılıyor?** Bu iki alan yalnızca kalibrasyonda eşiğin nasıl seçildiğini belirler; tespit anında skor haritasını üreten DoG/ROI ayarları ve `preprocessing` aynı olduğu sürece kaydedilen `threshold` geçerlidir.
+- **`score` ROI dışında zaten `0` iken neden `mask = score > model.threshold & roi` yazılıyor?** Eşik `0` olsa veya skor tanımı değişse bile ROI dışındaki hiçbir pikselin ham maskeye girmemesini açıkça güvenceye almak için.
+- **Dev sonuçlarına göre `improved` nerede başarılı, nerede başarısız?** En yüksek genel F1 (`0.0844`) ve en düşük normal alarm (`0.14`) bu yöntemde; kod `006`'da `6/6` ve Kumaş 2'de `0.256` F1 alıyor. Ancak Kumaş 0, 4, 5, 6'da hiç kusur yakalayamıyor, Kumaş 5'te `4/4` normal alarm veriyor ve `023`, `025`, `027`, `029` kodlarını hiç yakalayamıyor.
+
+### `experiments/calibrateImproved.m`
+
+#### Ne yapar?
+Satır 1–63 arasında her kumaş türü için normal geliştirme (`dev`) görüntülerinden DoG eşiği hesaplar ve `improvedReference` yapı dizisini döndürür. `dataset/manifest.csv` tablosunu okur, yalnız `split == "dev"` ve `is_defective == 0` satırlarını kimliğe göre sıralar. İsteğe bağlı `cfg.improved.referenceImageIds` verilmişse bu kimliklerin tamamının normal dev içinde olduğunu doğrular (`calibrateImproved:InvalidSubset`) ve yalnız bu alt kümeyi kullanır. Her kumaş için en az bir normal dev görüntüsü arar (`calibrateImproved:MissingNormalDevelopment`), görüntüleri `preprocessImage` ve `improvedScore` ile işler, yalnız ROI içindeki skorları `single` sütun vektörlerinde biriktirir. Kumaşın tüm ROI skorlarını birleştirip sıralayarak `q = cfg.improved.quantile` (`0 < q < 1`) kantilindeki değeri eşik seçer ve `threshold`, `quantile`, `settings`, `preprocessing`, `referenceImageIds`, `pixelCount` alanlarıyla kaydeder. Alt küme verilmediyse sonucu `results/calibration/improvedReference.mat` dosyasına yalnız dosya henüz yoksa yazar.
+
+#### Matematik
+Bir kumaşın seçili normal dev görüntülerindeki tüm ROI içi piksel skorları birleştirilip artan sırada dizilir: `pooled(1) <= pooled(2) <= ... <= pooled(N)`, burada `N = numel(pooled)` (`pixelCount`). Seçilen kantil `q` (`0 < q < 1`) için eşik:
+
+- `threshold = double(pooled(ceil(q * N)))`
+
+Yukarı yuvarlama (`ceil`) nedeniyle normal ROI piksellerinin en az `q` oranı eşiğe eşit veya eşikten küçük kalır; kesin `>` eşiklemesinde ham maskede eşiği geçen normal piksel oranı en fazla yaklaşık `1 - q` olur. Üç kalibrasyon bölünmesi taramasında (`docs/report/dev_results_tables.md`) seçilen `s2 q0.9999 open1min20` varyantında bu kantil `q = 0.9999` olarak kullanılmıştır.
+
+#### Neden gerekliydi?
+Farklı kumaşların kendi dokusal pürüzlülüğü ve normal DoG tepki düzeyi farklıdır; tek bir genel eşik bütün kumaşlara uymaz. Eşiği her kumaşın kendi normal dev görüntülerinin ROI içi piksellerinden kantil olarak seçmek, kenar artefaktlarını dışarıda bırakarak eşiği o kumaşın doğal arka planına uyarlar. Ayrıca `referenceImageIds` alt küme desteği, dev kümesi içinde kalibrasyon ve değerlendirme görüntülerini ayırmayı mümkün kılar (`dev_results_tables.md`'deki 3 bölünmeli tarama gibi), böylece test kümesine dokunulmaz ve veri sızıntısı önlenir.
+
+#### Sınırlılıklar
+- Eşik, morfoloji öncesi ham piksel skorlarından seçilir; `postprocessMask` sonradan uygulandığı için `q` değeri görüntü düzeyindeki son yanlış alarm oranını doğrudan belirlemez (ör. Kumaş 5'te normal alarm `4/4`).
+- Birleştirme görüntü başına değil piksel başına yapıldığından daha geniş ROI'ye sahip görüntüler eşiğe daha fazla ağırlık verir.
+- Bellek için skorlar sıralama öncesi `single` duyarlığına çevrilir.
+- `improvedReference.mat` zaten varsa üzerine yazılmaz (`Existing improvedReference.mat preserved.`); yeni ayarlarla diske yazmak için eski dosyanın kaldırılması gerekir.
+- Kalibrasyondaki normal görüntü sayısı sınırlı olduğunda çok yüksek kantiller (ör. `0.9999`) tekil olağandışı normal piksellere duyarlı olabilir.
+
+#### Olası 3 hoca sorusu ve kısa cevapları
+- **Kalibrasyonda neden yalnızca `split == "dev"`, `is_defective == 0` görüntüleri ve `score(roi)` pikselleri alınıyor?** Test kümesinden veya kusurlu örneklerden bilgi sızmasını önlemek ve ROI dışındaki kenar ya da sıfır piksellerinin normal kumaş eşik dağılımını bozmasını engellemek için.
+- **`q` kantilini artırmak (örneğin `0.9999`'a çekmek) sonucu nasıl etkiler?** Aynı skor havuzunda eşik düşmez, genellikle yükselir; bu da normal görüntülerdeki yanlış alarmları azaltırken düşük tepkili gerçek kusurları kaçırma riskini artırır.
+- **`cfg.improved.referenceImageIds` verilince neden `improvedReference.mat` kaydedilmiyor?** Alt küme modu dev içi doğrulama ve tarama içindir; diske kalıcı kayıt yalnız tam normal dev kümesiyle ve mevcut dosya yoksa yapılır.
+
+### `src/detectGLCM.m` içindeki ROI-pencere düzeltmesi
+
+#### Ne yapar?
+Satır 58–75 arasında, GLCM pencere skorları (`windowScores`) piksel haritasına (`score`) aktarılırken pencerenin ROI ile ilişkisi kontrol edilir. Önceden `cfg.general.useFabricROI` açıkken (`expectedPolicy == "edge-plateau-v1"`) yalnızca referansın ROI politikası denetleniyor, ancak bütün pencerelerin skoru piksel haritasına boyanıyordu. Düzeltme ile `expectedPolicy ~= "full-image"` olduğunda `detectFabricROI(I, cfg)` maskesinin dışındaki pikseller için `integralImage` hesaplanır. Her pencerenin içerdiği ROI dışı piksel sayısı bulunur ve yalnız tamamı ROI içinde kalan pencereler `inside(r, c) = true` işaretlenir. Piksel skor haritasındaki `max` güncellemesi artık yalnız `inside(r, c)` doğru olan pencereler için yapılır.
+
+#### Matematik
+- Dışlanan piksel integral görüntüsü: `excluded = integralImage(double(~detectFabricROI(I, cfg)))`.
+- Sol üst köşesi `(r, k)` ve kenarı `w = double(cfg.glcm.windowSizePx)` olan penceredeki ROI dışı piksel sayısı, sıfır dolgulu integral görüntüde dört köşe farkıyla `O(1)` zamanda hesaplanır:
+  `dislanan = excluded(r + w, k + w) - excluded(r, k + w) - excluded(r + w, k) + excluded(r, k)`
+- Pencere kabul koşulu: `inside(r, c) = (dislanan == 0)`.
+- Piksel skor aktarımı: Yalnız `inside(r, c)` doğruysa pencerenin kapsadığı `(rows, cols)` alanında `score(rows, cols) = max(score(rows, cols), windowScores(r, c))` uygulanır.
+
+#### Neden gerekliydi?
+Satır 60 yorumunun özetlediği gibi, ROI açıkken ROI sınırını kesen bir GLCM penceresi (varsayılan `32 px`) kumaş dışındaki kenar dokusunu da içine alır ve yüksek sapma skoru üretir. Bu pencerenin skoru `max` ile boyandığında, kenar kaynaklı yüksek skor **ROI'nin iç tarafındaki kumaş piksellerine de kopyalanır**. Ortak boru hattının (`runDetection`) sonda yaptığı `mask & roi` kesişimi yalnızca ROI dışını temizleyebilir; ROI içine sızmış bu sahte yüksek skorları silemez. Ayrıca kalibrasyon (`calibrateGLCM`) ROI modunda zaten yalnızca tamamı ROI içinde kalan pencereleri kullanıyordu; bu düzeltme tespit tarafını da aynı kuralla tutarlı hale getirdi.
+
+#### Sınırlılıklar
+- Tamamı ROI içinde olma kuralı nedeniyle ROI sınırına `w` pikselden yakın iç pikseller daha az pencereyle örtülebilir veya hiçbir tam-iç pencereye girmezse skorları `0` kalabilir; sınıra çok yakın kusurlar kaçırılabilir.
+- Düzeltme eski `detectFabricROI` (`edge-plateau-v1`) maskesini kullanır, yeni `detectFabricROIv2`'yi değil.
+- Kenar sızıntısı hatasını giderir ama GLCM'nin kendi sınırlılıklarını (varsayılan `32 px` pencerede küçük kusurların seyrelmesi, varsayılan `8 px` adımda bloklu kenarlar) ortadan kaldırmaz; `docs/report/dev_results_tables.md` tablosunda (seed 42) `glcm` yine F1 `0.0000`, Recall `0.0000` ve Normal alarm `0.57` vermiştir.
+
+#### Olası 3 hoca sorusu ve kısa cevapları
+- **`runDetection` zaten son maskeyi `mask & roi` ile kesiştiriyordu; bu düzeltmeye neden ihtiyaç vardı?** Çünkü ROI sınırını kesen bir GLCM penceresinin yüksek skoru, o pencerenin ROI içinde kalan piksellerine de aktarılıyordu; sonradan `mask & roi` uygulamak ROI içine sızmış o yanlış pozitifleri silemez.
+- **`excluded(r+w, k+w) - excluded(r, k+w) - excluded(r+w, k) + excluded(r, k) == 0` neyi hesaplar ve neden integral görüntü kullanılır?** Penceredeki ROI dışı piksel sayısını her pencere için tek tek döngü kurmadan sabit zamanda hesaplar; sonuç `0` ise pencerenin tamamı ROI içindedir.
+- **Bu düzeltme GLCM'nin dev performansını kurtardı mı?** Hayır; sınır sızıntısı hatasını giderip kalibrasyonla pencere tutarlılığı sağladı ancak `dev_results_tables.md` verilerine göre GLCM dev kümesinde hâlâ `0.0000` F1 ve `0.57` normal alarm üretti.
+
