@@ -48,6 +48,9 @@ assert(external.allowed && ~external.isDataset && external.fabricType == "" && e
 app = fabricDefectApp('Visible','off');
 closeApp = onCleanup(@() delete(app.figure));
 assert(strcmp(app.figure.Visible,'off'));
+methods = ["Baseline","Gabor","GLCM","Improved"];
+assert(isequal(string(app.method.Items),methods));
+assert(numel(app.compareAxes) == numel(methods) + 2);
 app.selectImage(dev.imageId);
 result = app.runSelected();
 direct = runDetection(imread(devPath),'baseline',defaultConfig(),[]);
@@ -59,14 +62,20 @@ app.selectImage(externalPath);
 assert(isempty(app.singleMetrics.Data) && isempty(app.compareMetrics.Data));
 assert(isequal(app.singleAxes(end).XLim,[0.5 45.5]));
 assert(isequal(app.compareAxes(end).YLim,[0.5 31.5]));
-app.method.Value = 'Gabor';
-assert(isempty(app.runSelected()));
-message = "No reference for this fabric; Gabor and GLCM are only available for the dataset's fabric types.";
-assert(string(app.status.Text) == message);
+message = "No reference for this fabric. Gabor, GLCM, and Improved are only available for the dataset's fabric types.";
+for name = methods(2:end)
+    app.method.Value = char(name);
+    assert(isempty(app.runSelected()));
+    assert(string(app.status.Text) == message);
+end
 compared = app.compareAll();
-assert(~isempty(compared{1}) && all(cellfun(@isempty,compared(2:3))));
-assert(all(string(app.compareMetrics.Data(2:3,end)) == message));
-assert(all(string(app.compareMetrics.Data(1,6:9)) == "n/a"));
+assert(numel(compared) == numel(methods));
+assert(~isempty(compared{1}) && all(cellfun(@isempty,compared(2:end))));
+data = app.compareMetrics.Data;
+assert(isequal(string(data(:,1)),methods.'));
+assert(all(string(data(2:end,end)) == message));
+qualityColumns = ismember(app.compareMetrics.ColumnName,{'Precision','Recall','F1','IoU'});
+assert(all(string(data(1,qualityColumns)) == "n/a"));
 disp('GUI checks passed.');
 end
 

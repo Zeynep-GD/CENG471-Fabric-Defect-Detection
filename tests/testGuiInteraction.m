@@ -42,15 +42,29 @@ test.choose(app.imageList,2);
 assert(contains(app.status.Text,string(app.imageList.Value)));
 
 % Run each method and the comparison.
-for name = ["Baseline","Gabor","GLCM"]
+methods = ["Baseline","Gabor","GLCM","Improved"];
+for name = methods
     test.choose(app.method,char(name));
+    assert(startsWith(app.methodDescription.Text,name));
+    assert(isempty(app.singleMetrics.Data));
     test.press(app.runButton);
     assert(size(app.singleMetrics.Data,1) == 1,'%s Run failed: %s',name,app.status.Text);
     assert(strcmp(app.openFullFigureButton.Enable,'on'));
 end
+assert(contains(app.methodDescription.Text,'its own fabric ROI'));
+assert(contains(app.methodDescription.Text,'checkbox does not apply'));
+original = findobj(app.singleAxes(1),'Type','image');
+preprocessed = findobj(app.singleAxes(2),'Type','image');
+assert(isequal(preprocessed.CData,preprocessImage(original.CData,defaultConfig())));
 test.press(app.compareButton);
-assert(size(app.compareMetrics.Data,1) == 3,'Compare failed: %s',app.status.Text);
+assert(isequal(string(app.compareMetrics.Data(:,1)),methods.'),'Compare failed: %s',app.status.Text);
 assert(all(cellfun(@isnumeric,app.compareMetrics.Data(:,2))));
+overlays = app.compareAxes(end-numel(methods)+1:end);
+for k = 1:numel(methods)
+    assert(string(overlays(k).Title.String) == methods(k) + " overlay");
+    assert(numel(findobj(overlays(k),'Type','image')) == 2);
+end
+improvedAlpha = overlays(end).Children(1).AlphaData;
 test.choose(app.tabs,'Single Method');
 test.choose(app.tabs,'Compare Methods');
 
@@ -58,7 +72,7 @@ test.choose(app.tabs,'Compare Methods');
 before = findall(groot,'Type','figure');
 test.press(app.openFullFigureButton);
 opened = setdiff(findall(groot,'Type','figure'),before);
-assert(numel(opened) == 1,'Open full figure failed: %s',app.status.Text);
+assert(isscalar(opened),'Open full figure failed: %s',app.status.Text);
 delete(opened);
 
 % Reset zoom restores the full width in both tabs.
@@ -77,7 +91,9 @@ assert(abs(diff(app.compareAxes(end).XLim) - 4096) < 1,'Zoom out failed.');
 test.choose(app.roi,true);
 assert(isempty(app.compareMetrics.Data));
 test.press(app.compareButton);
-assert(size(app.compareMetrics.Data,1) == 3,'Compare with ROI failed: %s',app.status.Text);
+assert(isequal(string(app.compareMetrics.Data(:,1)),methods.'),'Compare with ROI failed: %s',app.status.Text);
+assert(all(cellfun(@isnumeric,app.compareMetrics.Data(:,2))));
+assert(isequal(overlays(end).Children(1).AlphaData,improvedAlpha));
 test.choose(app.roi,false);
 
 % Source dropdown and Open file with an external image.
@@ -88,8 +104,7 @@ imwrite(uint8(randi(255,64,256)),external);
 removeExternal = onCleanup(@() delete(external));
 setappdata(groot,'guiTestFile',external);
 test.press(app.openFileButton);
-assert(contains(app.status.Text,'No reference'),app.status.Text); % GLCM still selected.
-test.choose(app.method,'Gabor');
+assert(contains(app.status.Text,'No reference'),app.status.Text); % Improved is still selected.
 test.press(app.runButton);
 assert(contains(app.status.Text,'No reference') && isempty(app.singleMetrics.Data));
 test.choose(app.method,'Baseline');

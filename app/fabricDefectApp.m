@@ -8,21 +8,27 @@ visibility = validatestring(parser.Results.Visible,{'on','off'});
 root = fileparts(fileparts(mfilename('fullpath')));
 addpath(fullfile(root,'config'), fullfile(root,'src'), fullfile(root,'experiments'), fullfile(root,'app'));
 
-methods = ["Baseline","Gabor","GLCM"];
+methods = ["Baseline","Gabor","GLCM","Improved"];
+methodDescriptions = ["Baseline flags pixels that differ in brightness from their neighbors.", ...
+    "Gabor compares textures at different scales and directions with normal fabric.", ...
+    "GLCM flags patterns of neighboring shades that are unusual for the fabric.", ...
+    "Improved finds spots in its own fabric ROI, so the Fabric ROI checkbox does not apply."];
+methodCount = numel(methods);
+needsReference = methods ~= "Baseline";
 sources = ["Development dataset","External file"];
-noReference = "No reference for this fabric; Gabor and GLCM are only available for the dataset's fabric types.";
-referenceNote = "This image was used to build the Gabor/GLCM reference, so its result is optimistic.";
+noReference = "No reference for this fabric. Gabor, GLCM, and Improved are only available for the dataset's fabric types.";
+referenceNote = "This image helped build the Gabor, GLCM, and Improved references, so its result is optimistic.";
 catalog = table();
 info = [];
 raw = [];
 gt = [];
-results = cell(1,3);
+results = cell(1,methodCount);
 
 fig = uifigure('Name','Fabric defect detection','Position',[80 80 1110 780],'Visible','off');
 layout = uigridlayout(fig,[1 2],'ColumnWidth',{265,'1x'});
 panel = uipanel(layout);
-left = uigridlayout(panel,[17 1]);
-left.RowHeight = {18,25,26,18,25,18,25,'1x',18,25,24,27,27,27,27,27,92};
+left = uigridlayout(panel,[18 1]);
+left.RowHeight = {18,25,26,18,25,18,25,'1x',18,25,48,24,27,27,27,27,27,92};
 left.RowSpacing = 4;
 uilabel(left,'Text','Source');
 source = uidropdown(left,'Items',cellstr(sources),'ValueChangedFcn',@(~,~) refreshList());
@@ -36,6 +42,8 @@ fabric = uidropdown(left,'Items',[{'All'},reshape(cellstr(compose('%02d',0:6)),1
 list = uilistbox(left,'Items',{},'ValueChangedFcn',@(src,~) selectImage(src.Value));
 uilabel(left,'Text','Method');
 method = uidropdown(left,'Items',cellstr(methods),'ValueChangedFcn',@(~,~) methodChanged());
+methodDescription = uilabel(left,'Text',methodDescriptions(methods == method.Value), ...
+    'WordWrap','on','VerticalAlignment','top');
 roi = uicheckbox(left,'Text','Fabric ROI','Value',false,'ValueChangedFcn',@(~,~) roiChanged());
 runButton = uibutton(left,'Text','Run','ButtonPushedFcn',@(~,~) runSelected());
 compareButton = uibutton(left,'Text','Compare all','ButtonPushedFcn',@(~,~) compareAll());
@@ -49,17 +57,22 @@ status = uilabel(left,'WordWrap','on','VerticalAlignment','top');
 
 tabs = uitabgroup(layout);
 columns = {'Defect area (px)','Area (%)','Region count','Runtime (s)','Precision','Recall','F1','IoU'};
+compareColumns = [{'Method'},columns,{'Reason'}];
+metricColumns = 2:(numel(compareColumns)-1);
 singleTitles = ["Original","Preprocessed","Score map","Defect mask","Defect overlay", ...
     "Ground truth comparison (TP green, FP red, FN blue)"];
-compareTitles = ["Original","Ground truth",methods + " overlay"];
+compareContextTitles = ["Original","Ground truth"];
+compareTitles = [compareContextTitles,methods + " overlay"];
+overlayIndices = numel(compareContextTitles) + (1:methodCount);
 [singleTab,singleAxes,singleMetrics] = imageTab(tabs,'Single Method',singleTitles,columns,56);
 [compareTab,compareAxes,compareMetrics] = imageTab(tabs,'Compare Methods',compareTitles, ...
-    [{'Method'},columns,{'Reason'}],115);
+    compareColumns,40 + 25 * methodCount);
 
 app = struct('figure',fig,'source',source,'openFileButton',openFileButton,'filter',filter, ...
     'fabric',fabric,'imageList',list,'method',method,'roi',roi,'runButton',runButton, ...
     'compareButton',compareButton,'zoomInButton',zoomInButton,'zoomOutButton',zoomOutButton,'resetZoomButton',resetButton,'openFullFigureButton',fullButton, ...
-    'status',status,'tabs',tabs,'singleAxes',singleAxes,'compareAxes',compareAxes, ...
+    'status',status,'methodDescription',methodDescription,'tabs',tabs, ...
+    'singleAxes',singleAxes,'compareAxes',compareAxes, ...
     'singleMetrics',singleMetrics,'compareMetrics',compareMetrics, ...
     'selectImage',@selectImage,'runSelected',@runSelected,'compareAll',@compareAll);
 fig.Visible = visibility;
@@ -191,17 +204,17 @@ end
     end
 
     function clearResults()
-        results = cell(1,3);
+        results = cell(1,methodCount);
         clearSingle();
         clearImages(compareAxes,compareTitles);
-        compareMetrics.Data = cell(0,10);
+        compareMetrics.Data = cell(0,numel(compareColumns));
         showOriginals();
         updateFullButton();
     end
 
     function clearSingle()
         clearImages(singleAxes,singleTitles);
-        singleMetrics.Data = cell(0,8);
+        singleMetrics.Data = cell(0,numel(columns));
         if ~isempty(raw)
             drawImage(singleAxes(1),raw);
             if isempty(gt)
@@ -223,6 +236,7 @@ end
     end
 
     function methodChanged()
+        methodDescription.Text = methodDescriptions(methods == method.Value);
         clearSingle();
         updateFullButton();
         setReadyStatus();
@@ -236,7 +250,7 @@ end
     function setReadyStatus()
         if isempty(info)
             setStatus('Choose an image to run detection.');
-        elseif info.fabricType == "" && method.Value ~= methods(1)
+        elseif info.fabricType == "" && needsReference(methods == method.Value)
             setStatus(noReference);
         elseif info.isDataset
             setStatus("Ready to run " + info.imageId + " (fabric " + info.fabricType + ").");
@@ -251,7 +265,7 @@ end
     end
 
     function outputs = compareAll()
-        outputs = runMethods(1:3,true);
+        outputs = runMethods(1:methodCount,true);
     end
 
     function outputs = runMethods(indices,comparing)
@@ -263,8 +277,8 @@ end
             end
             if comparing
                 tabs.SelectedTab = compareTab;
-                clearImages(compareAxes(3:end),compareTitles(3:end));
-                compareMetrics.Data = cell(0,10);
+                clearImages(compareAxes(overlayIndices),compareTitles(overlayIndices));
+                compareMetrics.Data = cell(0,numel(compareColumns));
             else
                 tabs.SelectedTab = singleTab;
                 clearSingle();
@@ -275,11 +289,10 @@ end
             drawnow limitrate nocallbacks;
 
             cfg = defaultConfig();
-            cfg.general.useFabricROI = roi.Value;
             cfg.gabor.useFabricROI = roi.Value;
             refs = [];
             referenceError = [];
-            if any(indices > 1) && info.fabricType ~= ""
+            if any(needsReference(indices)) && info.fabricType ~= ""
                 try
                     refs = loadReferences(roi.Value);
                 catch exception
@@ -287,20 +300,21 @@ end
                 end
             end
 
-            data = cell(numel(indices),10);
+            data = cell(numel(indices),numel(compareColumns));
             errors = strings(0,1);
             for j = 1:numel(indices)
                 k = indices(j);
                 name = methods(k);
+                overlayAx = compareAxes(overlayIndices(k));
                 reason = "";
-                values = repmat({'n/a'},1,8);
-                if k > 1 && info.fabricType == ""
+                values = repmat({'n/a'},1,numel(columns));
+                if needsReference(k) && info.fabricType == ""
                     reason = noReference;
                 else
                     try
                         ref = [];
                         detector = lower(name);
-                        if k > 1
+                        if needsReference(k)
                             if ~isempty(referenceError)
                                 rethrow(referenceError);
                             end
@@ -308,9 +322,11 @@ end
                             ref = matches(string({matches.fabricType}) == info.fabricType);
                             assert(isscalar(ref),'fabricDefectApp:NoReference','%s',noReference);
                         end
+                        % Improved already applies its own fabric ROI.
+                        cfg.general.useFabricROI = roi.Value && detector ~= "improved";
                         result = runDetection(raw,detector,cfg,ref);
                         if comparing
-                            drawOverlay(compareAxes(k+2),raw,result.mask);
+                            drawOverlay(overlayAx,raw,result.mask);
                         else
                             showSingle(result);
                         end
@@ -321,26 +337,26 @@ end
                         reason = string(exception.message);
                         errors(end+1,1) = name + " - " + reason; %#ok<AGROW>
                         if comparing
-                            cla(compareAxes(k+2));
+                            cla(overlayAx);
                         else
                             clearSingle();
                         end
                     end
                 end
                 if comparing && reason ~= ""
-                    title(compareAxes(k+2),name + " unavailable");
+                    title(overlayAx,name + " unavailable");
                 end
                 data(j,:) = [{char(name)},values,{char(reason)}];
             end
             if comparing
                 compareMetrics.Data = data;
             elseif ~isempty(outputs{1})
-                singleMetrics.Data = data(:,2:9);
+                singleMetrics.Data = data(:,metricColumns);
             end
             updateFullButton();
             if ~isempty(errors)
                 showError(join(errors,newline));
-            elseif any(string(data(:,10)) == noReference)
+            elseif any(string(data(:,end)) == noReference)
                 setStatus(noReference);
             else
                 setStatus('Detection complete.');
