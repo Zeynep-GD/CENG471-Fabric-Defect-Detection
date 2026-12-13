@@ -6,6 +6,11 @@ dataset/ground_truth_binary/
 results/calibration/
 results/figures/
 results/metrics/
+results/mask_hashes_*.txt
+audit/*.png
+audit/*.mat
+audit/*.log
+audit/*.asv
 
 *.asv
 *.autosave
