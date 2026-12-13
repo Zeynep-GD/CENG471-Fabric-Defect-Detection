@@ -6,7 +6,7 @@
 - A MATLAB desktop session for figures, the GUI, and its interaction test. The GUI uses MATLAB's Java interface to check file identity.
 - A local AFID dataset prepared as described below, with write access for generated masks, audit files, and calibration files.
 
-Open the repository root, `C:\School_Project\Image` on this workstation, as MATLAB's **Current Folder**. Run all MATLAB blocks in this guide from that folder. Check the environment in the Command Window.
+Open the repository root as MATLAB's **Current Folder**. During development follow the [dev-only handover](../AI_HANDOVER.md) for setup and tests. The full archive preparation below reads all images and is outside the current development workflow.
 
 ```matlab
 version
