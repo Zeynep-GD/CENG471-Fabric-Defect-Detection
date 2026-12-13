@@ -10,7 +10,7 @@ The project will use classical MATLAB image processing to detect fabric defects,
 
 ## Current status
 
-P01 provides the shared configuration and interfaces. P02 verified 244 AFID images, with 147 in development and 97 in test, 104 local binary masks, and three documented exclusions. Duhan's independent dataset review and reproduction are pending. P03 adds shared preprocessing, a baseline detector, and mask cleanup. P06 adds region measurements and pixel metrics. P04 adds Gabor texture detection and per-fabric calibration. The shared pipeline and demo are planned for later stages.
+**Start with [AI_HANDOVER.md](AI_HANDOVER.md), [Zeynep's handover](docs/HANDOVER_ZEYNEP.md) and the [development-only setup](audit/README.md).** The four MATLAB detectors and GUI are implemented. Detection and area accuracy still need work. The ROI and pilot experiments remain separate from the application. No final evaluation has been run. Keep the 97 held-out samples closed. The older full-dataset preparation and test instructions below are historical.
 
 ## Target repository structure
 
