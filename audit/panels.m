@@ -16,7 +16,8 @@ for id=ids
  for m=["baseline","gabor","glcm","improved"]
  z=load("audit/"+m+".mat");ref=[];
  if m~="baseline",ref=z.refs(double(r.fabric_type)+1);end
- o=runDetection(a,m,cfg,ref);th=.08;if m=="improved",th=ref.improved.threshold;elseif m~="baseline",th=3;end
+ detector=m;if m=="improved",detector="improved_legacy";end
+ o=runDetection(a,detector,cfg,ref);th=.08;if m=="improved",th=ref.improved.threshold;elseif m~="baseline",th=3;end
  B=[B;uint8(180*o.score(yy,cols)/th) uint8(o.rawMask(yy,cols))*255 uint8(o.mask(yy,cols))*255];
  end
  z=load("audit/p_"+id+".mat");B=[B;a(yy,cols) uint8(g(yy,cols))*255 uint8(z.p(yy,cols))*255];

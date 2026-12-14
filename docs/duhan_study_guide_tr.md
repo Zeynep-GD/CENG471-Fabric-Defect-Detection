@@ -1,5 +1,7 @@
 # MATLAB kumaş kusuru tespiti — Duhan'ın sözlü savunma kılavuzu
 
+**Teslim güncellemesi.** Ana Improved yöntemi DualStrict olarak seçildi. Aşağıdaki eski DoG ve karşılaştırma notları tarihsel çalışmayı açıklar. Güncel matematik, MATLAB kodu, örnekler ve soru-cevap için [Türkçe DualStrict rehberini](DEV_CANDIDATES_TR.md) izleyin.
+
 ## Büyük resim
 
 1. `raw` ham gri veya RGB görüntüdür. `H` satır, `W` sütun sayısıdır.

@@ -7,7 +7,7 @@ if (ischar(method) && isrow(method)) || ...
 else
     error('runDetection:InvalidMethod', 'Method must be baseline, gabor, glcm, or improved.');
 end
-if ~ismember(method, {'baseline','gabor','glcm','improved'})
+if ~ismember(method, {'baseline','gabor','glcm','improved','improved_legacy'})
     error('runDetection:InvalidMethod', 'Method must be baseline, gabor, glcm, or improved.');
 end
 if strcmp(method, 'baseline') && ~isequal(ref, [])
@@ -19,6 +19,20 @@ end
 
 imageSize = [size(raw, 1), size(raw, 2)];
 timer = tic;
+if strcmp(method,'improved')
+    assert(isscalar(ref) && isstruct(ref) && isfield(ref,'dualStrict'), ...
+        'runDetection:MissingDualStrictReference','Build a DualStrict reference with calibrateFinalImproved.');
+    restore = improvedDependencies();
+    [mask,parts] = detect14(raw,ref.dualStrict);
+    assertMask(mask,imageSize);
+    score = parts.hybridScore;
+    score(~parts.roi) = 0;
+    result = struct('processed',parts.processed,'score',score, ...
+        'rawMask',parts.localSupport | parts.ribbon,'mask',mask, ...
+        'stats',analyzeDefects(mask),'runtimeSec',toc(timer),'method',method,'roi',parts.roi, ...
+        'scoreTitle',"Local Fourier-DoG score / threshold (repeat branch shown in mask)");
+    return
+end
 I = preprocessImage(raw, cfg);
 assert(isequal(size(I), imageSize), ...
     'runDetection:ProcessedSizeMismatch', 'The processed image must match the input height and width.');
@@ -29,7 +43,7 @@ switch method
         [rawMask, score] = detectGabor(I, cfg, ref);
     case 'glcm'
         [rawMask, score] = detectGLCM(I, cfg, ref);
-    case 'improved'
+    case 'improved_legacy'
         [rawMask, score] = detectImproved(I, cfg, ref);
 end
 assertMask(rawMask, imageSize);

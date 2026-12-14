@@ -62,7 +62,7 @@ app.selectImage(externalPath);
 assert(isempty(app.singleMetrics.Data) && isempty(app.compareMetrics.Data));
 assert(isequal(app.singleAxes(end).XLim,[0.5 45.5]));
 assert(isequal(app.compareAxes(end).YLim,[0.5 31.5]));
-message = "No reference for this fabric. Gabor, GLCM, and Improved are only available for the dataset's fabric types.";
+message = "No reference for this fabric. Only Baseline is available for an unrecognized image.";
 for name = methods(2:end)
     app.method.Value = char(name);
     assert(isempty(app.runSelected()));

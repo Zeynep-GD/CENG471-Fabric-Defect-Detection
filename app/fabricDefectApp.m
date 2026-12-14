@@ -12,12 +12,13 @@ methods = ["Baseline","Gabor","GLCM","Improved"];
 methodDescriptions = ["Baseline flags pixels that differ in brightness from their neighbors.", ...
     "Gabor compares textures at different scales and directions with normal fabric.", ...
     "GLCM flags patterns of neighboring shades that are unusual for the fabric.", ...
-    "Improved finds spots in its own fabric ROI, so the Fabric ROI checkbox does not apply."];
+    "Improved uses Fourier, DoG and weave repetition in its own fabric ROI. The checkbox does not apply."];
 methodCount = numel(methods);
 needsReference = methods ~= "Baseline";
 sources = ["Development dataset","External file"];
-noReference = "No reference for this fabric. Gabor, GLCM, and Improved are only available for the dataset's fabric types.";
-referenceNote = "This image helped build the Gabor, GLCM, and Improved references, so its result is optimistic.";
+noReference = "No reference for this fabric. Only Baseline is available for an unrecognized image.";
+referenceNote = "This image helped build the normal references. Its result is optimistic.";
+improvedRefs = [];
 catalog = table();
 info = [];
 raw = [];
@@ -67,6 +68,8 @@ overlayIndices = numel(compareContextTitles) + (1:methodCount);
 [singleTab,singleAxes,singleMetrics] = imageTab(tabs,'Single Method',singleTitles,columns,56);
 [compareTab,compareAxes,compareMetrics] = imageTab(tabs,'Compare Methods',compareTitles, ...
     compareColumns,40 + 25 * methodCount);
+compareGrid = compareAxes(1).Parent;
+compareGrid.Scrollable = 'on';
 
 app = struct('figure',fig,'source',source,'openFileButton',openFileButton,'filter',filter, ...
     'fabric',fabric,'imageList',list,'method',method,'roi',roi,'runButton',runButton, ...
@@ -268,6 +271,7 @@ end
         outputs = runMethods(1:methodCount,true);
     end
 
+
     function outputs = runMethods(indices,comparing)
         outputs = cell(size(indices));
         try
@@ -292,14 +296,13 @@ end
             cfg.gabor.useFabricROI = roi.Value;
             refs = [];
             referenceError = [];
-            if any(needsReference(indices)) && info.fabricType ~= ""
+            if any(ismember(methods(indices),["Gabor","GLCM"])) && info.fabricType ~= ""
                 try
                     refs = loadReferences(roi.Value);
                 catch exception
                     referenceError = exception;
                 end
             end
-
             data = cell(numel(indices),numel(compareColumns));
             errors = strings(0,1);
             for j = 1:numel(indices)
@@ -314,15 +317,20 @@ end
                     try
                         ref = [];
                         detector = lower(name);
-                        if needsReference(k)
+                        if detector == "improved"
+                            if isempty(improvedRefs)
+                                setStatus('Building Improved references from normal development images...');
+                                drawnow limitrate nocallbacks
+                                improvedRefs = calibrateFinalImproved(catalog(catalog.isReference,:),root);
+                            end
+                            ref = improvedRefs(string({improvedRefs.fabricType}) == info.fabricType);
+                        elseif needsReference(k)
                             if ~isempty(referenceError)
                                 rethrow(referenceError);
                             end
                             matches = refs.(detector);
                             ref = matches(string({matches.fabricType}) == info.fabricType);
-                            assert(isscalar(ref),'fabricDefectApp:NoReference','%s',noReference);
                         end
-                        % Improved already applies its own fabric ROI.
                         cfg.general.useFabricROI = roi.Value && detector ~= "improved";
                         result = runDetection(raw,detector,cfg,ref);
                         if comparing
@@ -398,6 +406,11 @@ end
     function showSingle(result)
         drawImage(singleAxes(2),result.processed);
         drawImage(singleAxes(3),mat2gray(result.score));
+        if isfield(result,'scoreTitle')
+            title(singleAxes(3),result.scoreTitle);
+        else
+            title(singleAxes(3),singleTitles(3));
+        end
         drawImage(singleAxes(4),result.mask);
         drawOverlay(singleAxes(5),raw,result.mask);
         if ~isempty(gt)

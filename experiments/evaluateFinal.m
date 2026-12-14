@@ -51,20 +51,38 @@ opts = setvartype(opts,{'image_id','image_path','mask_path','fabric_type','split
 opts = setvartype(opts,'is_defective','double');
 manifest = readtable(manifestPath,opts);
 development = manifest(manifest.split == "dev",:);
-calibration = sortrows(development(development.is_defective == 0,:),'image_id');
+[calibration,devEvaluation] = splitGaborDevelopment(development,cfg.experiment.randomSeed);
 fabrics = unique(development.fabric_type);
 assert(~isempty(fabrics) && all(~ismissing(fabrics)), ...
     'evaluateFinal:InvalidDevelopmentFabrics','The development split must have valid fabric codes.');
 for fabric = reshape(fabrics,1,[])
-    assert(nnz(calibration.fabric_type == fabric) == 12, ...
-        'evaluateFinal:InvalidReferenceCount','Fabric %s must have 12 normal development images.',fabric);
+    assert(nnz(calibration.fabric_type == fabric) == 8, ...
+        'evaluateFinal:InvalidReferenceCount','Fabric %s must have 8 normal development images.',fabric);
 end
 evaluation = sortrows(manifest(manifest.split == split,:),'image_id');
 assert(~isempty(evaluation),'evaluateFinal:EmptySplit','No manifest rows found for %s.',split);
 if split == "dev"
-    evaluation = limitEvaluation(evaluation,parser.Results.MaxImages);
+    evaluation = limitEvaluation(sortrows(devEvaluation,'image_id'),parser.Results.MaxImages);
+else
+    assert(height(evaluation)==97 && nnz(evaluation.is_defective)==41 && ...
+        height(calibration)==56 && ~any(ismember(calibration.image_id,evaluation.image_id)), ...
+        'evaluateFinal:SplitMismatch','Expected the frozen calibration and 97 test cases.');
+    frozen = readtable(fullfile(root,'audit','cal.csv'),'Delimiter',',', ...
+        'ReadVariableNames',true,'ExpectedNumVariables',6,'TextType','string');
+    assert(isequal(sort(calibration.image_id),sort(frozen.image_id)), ...
+        'evaluateFinal:CalibrationChanged','Calibration differs from the validated seed-42 IDs.');
+    for j = 1:height(evaluation)
+        assert(isfile(fullfile(root,evaluation.image_path(j))) && ...
+            (~evaluation.is_defective(j) || isfile(fullfile(root,evaluation.mask_path(j)))), ...
+            'evaluateFinal:MissingFile','Missing test input for %s.',evaluation.image_id(j));
+    end
 end
 
+% Calibrate before reserving the final slot. Only development pixels are read here.
+referenceSets = cell(1,numel(methods));
+for k = 1:numel(methods)
+    referenceSets{k} = methodSetup(methods(k),cfg,calibration,root);
+end
 if split == "test"
     reserveTestOutput(finalFolder,out);
 else
@@ -88,16 +106,12 @@ thresholds = table(repmat("improved",numel(fabrics),1),fabrics, ...
 
 index = 0;
 for method = methods
-    setupError = [];
-    try
-        refs = methodSetup(method,cfg,calibration.image_id);
-        if method == "improved"
-            for ref = reshape(refs,1,[])
-                thresholds.threshold(thresholds.fabric_type == ref.fabricType) = ref.improved.threshold;
-            end
+    refs = referenceSets{methods == method};
+    if method == "improved"
+        for ref = reshape(refs,1,[])
+            thresholds.threshold(thresholds.fabric_type == ref.fabricType) = ref.dualStrict.hybrid.threshold;
         end
-    catch exception
-        setupError = exception;
+        save(fullfile(out,'improved_references.mat'),'refs');
     end
     exampleIndices = zeros(0,1);
     overlays = cell(0,1);
@@ -106,9 +120,6 @@ for method = methods
         index = index + 1;
         identity = {row.image_id,row.fabric_type,logical(row.is_defective),method};
         try
-            if ~isempty(setupError)
-                rethrow(setupError);
-            end
             ref = fabricReference(method,refs,row.fabric_type);
             [scores,raw,pred,gt] = scoreImage(root,row,method,cfg,ref);
             perImage(index,:) = [identity,scores,{""}];
@@ -179,8 +190,8 @@ originalFolder = pwd;
 restoreFolder = onCleanup(@() cd(originalFolder));
 cd(root);
 if isTest
-    [status,output] = system(['git --no-optional-locks status --porcelain --untracked-files=no ' ...
-        '-- src config experiments']);
+    [status,output] = system(['git --no-optional-locks status --porcelain --untracked-files=normal ' ...
+        '-- src config experiments dataset/manifest.csv audit/cal.csv']);
     assert(status == 0,'evaluateFinal:GitUnavailable','Could not check Git status: %s',strtrim(output));
     assert(isempty(strtrim(output)),'evaluateFinal:DirtyTrackedFiles', ...
         'Tracked changes under src, config, or experiments block test evaluation:\n%s',strtrim(output));
@@ -240,12 +251,12 @@ end
 rows = rows(indices,:);
 end
 
-function refs = methodSetup(method,cfg,calibrationIds)
-%METHODSETUP Calibrate references in memory using the full normal development set.
+function refs = methodSetup(method,cfg,calibration,root)
+%METHODSETUP Calibrate references in memory using the frozen normal development subset.
 
 refs = [];
 if method ~= "baseline"
-    cfg.(char(method)).referenceImageIds = calibrationIds;
+    cfg.(char(method)).referenceImageIds = calibration.image_id;
 end
 switch method
     case "gabor"
@@ -253,7 +264,7 @@ switch method
     case "glcm"
         refs = calibrateGLCM(cfg);
     case "improved"
-        refs = calibrateImproved(cfg);
+        refs = calibrateFinalImproved(calibration,root);
 end
 end
 
@@ -275,7 +286,9 @@ pred = result.mask;
 roiExcludedGtPx = 0;
 if row.is_defective
     gt = imread(fullfile(root,row.mask_path));
-    if isfield(cfg.general,'useFabricROI') && cfg.general.useFabricROI
+    if isfield(result,'roi')
+        roiExcludedGtPx = nnz(gt & ~result.roi);
+    elseif isfield(cfg.general,'useFabricROI') && cfg.general.useFabricROI
         roi = detectFabricROI(result.processed,cfg);
         roiExcludedGtPx = nnz(gt & ~roi);
     end
@@ -396,10 +409,16 @@ imageCount = plannedImageCount - nnz(startsWith(rows.note,"error: "));
 defectiveImageCount = height(defective);
 normalImageCount = height(normal);
 roiExcludedGtPx = sum(rows.roiExcludedGtPx);
+iouAtLeast010 = nnz(defective.iou >= 0.10);
+iouAtLeast050 = nnz(defective.iou >= 0.50);
+areaError = abs(defective.predictedPx - defective.gtPx);
+areaMAEPx = mean(areaError,'omitnan');
+areaWithin25Count = nnz(areaError <= 0.25 * defective.gtPx);
 group = table(method,excluded,plannedImageCount,imageCount,defectiveImageCount, ...
     normalImageCount,errorCount,TP,FP,FN,TN,microPrecision,microRecall,microF1,microIoU, ...
     macroF1,macroIoU,macroF1Count,macroIoUCount,normalFalsePositivePixelPercent, ...
-    defectiveImageDetectionRate,normalImageFalseAlarmRate,regionRecall,meanRuntimeSec,roiExcludedGtPx);
+    defectiveImageDetectionRate,normalImageFalseAlarmRate,regionRecall,meanRuntimeSec,roiExcludedGtPx, ...
+    iouAtLeast010,iouAtLeast050,areaMAEPx,areaWithin25Count);
 end
 
 function writeProtocol(out,split,cfg,commit,calibration,evaluation,methods,errorCount)
@@ -411,6 +430,8 @@ closeProtocol = onCleanup(@() fclose(fid));
 fprintf(fid,'MATLAB version: %s\nDate: %s\nGit commit: %s\nSplit: %s\n', ...
     version,char(datetime('now','Format','yyyy-MM-dd HH:mm:ss Z','TimeZone','local')),commit,split);
 fprintf(fid,'Methods run: %s\nImage-method errors: %d\n',join(methods,', '),errorCount);
+fprintf(fid,['Improved: DualStrict. Fixed kernels are recorded in this commit.\n' ...
+    'Normal references: eight per fabric, seed 42. Full masks are scored.\n']);
 fprintf(fid,'Default configuration:\n%s\n',jsonencode(cfg,'PrettyPrint',true));
 fprintf(fid,'Calibration IDs by fabric (Gabor, GLCM, and improved):\n');
 for fabric = reshape(unique(calibration.fabric_type),1,[])

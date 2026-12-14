@@ -16,10 +16,9 @@ cfg = defaultConfig();
 cfg.general.useFabricROI = useROI;
 cfg.gabor.useFabricROI = useROI;
 settings = struct('useROI',useROI,'preprocessing',cfg.preprocessing, ...
-    'gabor',cfg.gabor,'glcm',cfg.glcm,'improved',cfg.improved);
+    'gabor',cfg.gabor,'glcm',cfg.glcm);
 cfg.gabor.referenceImageIds = referenceIds;
 cfg.glcm.referenceImageIds = referenceIds;
-cfg.improved.referenceImageIds = referenceIds;
 
 folder = fullfile(root,'results','calibration');
 filename = 'guiReferences_full.mat';
@@ -32,7 +31,7 @@ if isfile(cache)
         saved = load(cache,'refs','referenceIds','settings');
         if all(isfield(saved,{'refs','referenceIds','settings'})) && ...
                 isequal(saved.referenceIds,referenceIds) && isequaln(saved.settings,settings) && ...
-                all(isfield(saved.refs,{'gabor','glcm','improved'}))
+                all(isfield(saved.refs,{'gabor','glcm'}))
             refs = saved.refs;
             return;
         end
@@ -50,8 +49,6 @@ progressFcn(0.1,'Building Gabor references...');
 refs.gabor = calibrateGabor(cfg);
 progressFcn(0.4,'Building GLCM references...');
 refs.glcm = calibrateGLCM(cfg);
-progressFcn(0.7,'Building Improved references...');
-refs.improved = calibrateImproved(cfg);
 if ~isfolder(folder)
     mkdir(folder);
 end

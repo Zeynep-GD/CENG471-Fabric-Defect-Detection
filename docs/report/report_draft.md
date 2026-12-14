@@ -13,6 +13,8 @@
 
 ## Abstract
 
+The selected final Improved configuration is DualStrict. It fuses Fourier and two Difference of Gaussians scales with a separate vertical-repeat disturbance branch. On 91 development images it reaches micro F1 0.6387, 44/63 defective images at IoU ≥ 0.10, 2/28 normal alarms and mean absolute area error 419 pixels. Historical DoG results below describe the development lineage.
+
 This project investigates whether classical image processing can identify and measure defective regions in images of woven fabric. A MATLAB pipeline compares local-background residual thresholding, Gabor magnitude analysis, and sliding-window gray-level co-occurrence matrix (GLCM) analysis. Each detector produces a full-resolution anomaly score and a binary mask. Shared mask cleanup and connected-component analysis provide predicted locations and areas in pixels. Gabor and GLCM use fabric-specific references built from defect-free development images. After annotation validation and exclusions, the local AITEX Fabric Image Database (AFID) manifest contains 244 images, with 147 assigned to development and 97 reserved for test. In the first common DEVELOPMENT comparison, the baseline had the highest micro F1 of the three default methods, at 0.0300. In a separate Gabor DEVELOPMENT study, revision improved defective-image macro F1 from 0.00725 to 0.05307 while reducing micro recall from 0.19297 to 0.08527. The revised mask overlapped defects in six images, all from fabric `02`. These findings illustrate the need to measure overlap, coverage, and false alarms together. The held-out test set has yet to be evaluated.
 
 **Keywords** — fabric inspection, defect segmentation, Gabor filters, gray-level co-occurrence matrix, mathematical morphology, pixel-level evaluation, AFID
@@ -43,6 +45,10 @@ Gabor magnitudes measure the strength of local oscillations at selected waveleng
 GLCM features describe relationships between nearby quantized intensities. Contrast weights large level differences, homogeneity gives more weight to near-diagonal pairs, energy measures concentration of the distribution, and correlation measures the dependence between paired levels. In this implementation each window averages the feature values across offsets. Direction averaging can reduce the effect of a single unusual direction, and it can also dilute a direction-specific defect. The window provides more spatial context than an individual intensity measurement, while assigning its score across the window limits the detail of the resulting mask. Gabor and GLCM consequently probe different properties of the same texture, and their failure modes can differ even under a common thresholding and cleanup interface. **TODO T05 — TODO: add and verify source** for the original GLCM feature formulation and an application to fabric inspection.
 
 ## Methodology
+
+### Final Improved detector
+
+The [DualStrict method guide](../DEV_CANDIDATES_TR.md) covers mirrored FFT notch filtering, two DoG scales, normal-only robust calibration, the left-edge guard, periodic weave disruption and the logical mask union. The final entry point is runDetection with method `improved`. The three comparison detectors retain their original settings.
 
 ```text
 Source labels --> Validate annotations --> Canonical masks + manifest
@@ -265,7 +271,7 @@ Macro averages use all 63 defective DEVELOPMENT images, and micro averages pool 
 
 ### Held-out test evaluation — pending
 
-The 97 test images, comprising 41 defective and 56 normal images, have yet to be evaluated. Before test scoring, freeze the settings, selection criteria, ROI and postprocessing policy, calibration IDs, manifest, metrics, MATLAB environment, and source revision. Use a common test image list for all methods. If references are regenerated from all 12 normal development images per fabric, do so after selection and record that policy. Preserve the official canonical labels for the primary comparison. Record planned and scored counts and errors. The project plan describes a future batch test entry point. Its final command and configuration remain to be confirmed (T08). [Final experiment protocol](../../PROJECT_PLAN.md#10-p08--nihai-deneyler-için-kurallar)
+The frozen [evaluation protocol](../FINAL_PROTOCOL.md) scores 97 images (41 defects and 56 normals) against full masks. References use the same eight normal development images per fabric as the seed-42 comparison. All test results await the approved run.
 
 **TODO T09 — Final held-out test results, all images.** Use the frozen configurations and expand the rows for any additional approved method or controlled comparison.
 
@@ -274,6 +280,7 @@ The 97 test images, comprising 41 defective and 56 normal images, have yet to be
 | Baseline | Pending | Pending | Pending | Pending | Pending | Pending | Pending |
 | Gabor | Pending | Pending | Pending | Pending | Pending | Pending | Pending |
 | GLCM | Pending | Pending | Pending | Pending | Pending | Pending | Pending |
+| Improved (DualStrict) | Pending | Pending | Pending | Pending | Pending | Pending | Pending |
 
 **TODO T10 — Final held-out strata and area results.** Report by method and fabric, include small or thin defect strata with definitions fixed in advance, and include area comparisons in pixels and percentage of frame.
 

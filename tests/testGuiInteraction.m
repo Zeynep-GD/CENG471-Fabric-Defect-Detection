@@ -64,7 +64,7 @@ for k = 1:numel(methods)
     assert(string(overlays(k).Title.String) == methods(k) + " overlay");
     assert(numel(findobj(overlays(k),'Type','image')) == 2);
 end
-improvedAlpha = overlays(end).Children(1).AlphaData;
+improvedAlpha = overlays(4).Children(1).AlphaData;
 test.choose(app.tabs,'Single Method');
 test.choose(app.tabs,'Compare Methods');
 
@@ -93,7 +93,7 @@ assert(isempty(app.compareMetrics.Data));
 test.press(app.compareButton);
 assert(isequal(string(app.compareMetrics.Data(:,1)),methods.'),'Compare with ROI failed: %s',app.status.Text);
 assert(all(cellfun(@isnumeric,app.compareMetrics.Data(:,2))));
-assert(isequal(overlays(end).Children(1).AlphaData,improvedAlpha));
+assert(isequal(overlays(4).Children(1).AlphaData,improvedAlpha));
 test.choose(app.roi,false);
 
 % Source dropdown and Open file with an external image.

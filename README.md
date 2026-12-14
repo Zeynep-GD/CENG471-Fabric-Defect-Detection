@@ -10,7 +10,7 @@ The project will use classical MATLAB image processing to detect fabric defects,
 
 ## Current status
 
-**Start with [AI_HANDOVER.md](AI_HANDOVER.md), [Zeynep's handover](docs/HANDOVER_ZEYNEP.md) and the [development-only setup](audit/README.md).** The four MATLAB detectors and GUI are implemented. Detection and area accuracy still need work. The ROI and pilot experiments remain separate from the application. No final evaluation has been run. Keep the 97 held-out samples closed. The older full-dataset preparation and test instructions below are historical.
+**Start with the [installation guide](docs/INSTALL.md), [DualStrict study guide](docs/DEV_CANDIDATES_TR.md) and [frozen evaluation protocol](docs/FINAL_PROTOCOL.md).** Improved uses DualStrict. Baseline, Gabor and GLCM remain the three academic comparisons. The 97 held-out frames await explicit approval. Historical work is documented in [the handover](docs/HANDOVER_ZEYNEP.md) and [the dev experiments](experiments/dev14/README.md).
 
 ## Target repository structure
 
