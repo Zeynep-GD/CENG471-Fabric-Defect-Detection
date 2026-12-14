@@ -29,7 +29,7 @@ app.runSelected();
 |0094_027_05|Kenar yakınındaki düğüm. ROI içinde kalması, adayların onu bulmasına yetmiyor.|
 |0009_000_06|Sağlam kumaşta yanlış alarm. Boş GT ile tahmini aynı ölçekte inceleyin.|
 
-Bir değerlendirme karesinde **tam kaçış** `gt_px > 0 && tp == 0` demektir. Maske başka bir yerde işaret taşıyabilir. **Normal alarm** `gt_px == 0 && fp > 0` demektir. Küçük IoU değeri tam kaçıştan ayrıdır. [Tam kaçış ve yanlış alarm listesi](../results/metrics/dev14/gui_review_cases.csv) her kayıt için kimlik, yöntem ve piksel sayılarını taşır. Kimliği kopyalayıp `app.selectImage` ile açabilirsiniz. [Tüm 273 satır](../results/metrics/dev14/gui_evaluation.csv).
+Bir değerlendirme karesinde **tam kaçış** `gt_px > 0 && tp == 0` demektir. Maske başka bir yerde işaret taşıyabilir. **Normal alarm** `gt_px == 0 && fp > 0` demektir. Küçük IoU değeri tam kaçıştan ayrıdır. Listeden bir kimlik seçip `app.selectImage` ile açabilirsiniz. [Nihai Improved hata listesi](../audit/dev14/gui_final_review_cases.csv) · [Üç adayın 273 sonucu](../audit/dev14/gui_evaluation.csv)
 
 |Aday|Tam kaçış /63|Normal alarm /28|
 |---|---:|---|
@@ -93,7 +93,7 @@ balanced   = strong | bwareaopen(joined,30) | ribbon;
 simple     = wideMask | ribbon;
 ```
 
-Bu, kaynak kodun sadeleştirilmiş son adımıdır. z eşik birimindeki RMS, v normal tepe birimindeki geniş DoG, joined ortak yerel destek, ribbon uzun atkı maskesidir. Balanced, ek güçlü kanıtı aramadan kabul ettiği bileşenlerde sınırı 50'den 30 piksele düşürür. Simple kararında FFT kullanılmaz. Ortak GUI çalıştırması üç sonucu tek çağrıda ürettiğinden Fourier hesabını paylaşır. Birleşim piksel bazında mantıksal VEYA'dır. İki dalın ortak pikseli bir kez sayılır. [Yerel birleştirme](../experiments/dev14/local14.m) · [Üç adayın son maskesi](../experiments/dev14/detect14.m)
+Bu, kaynak kodun sadeleştirilmiş son adımıdır. z eşik birimindeki RMS, v normal tepe birimindeki geniş DoG, joined ortak yerel destek, ribbon uzun atkı maskesidir. Balanced, ek güçlü kanıtı aramadan kabul ettiği bileşenlerde sınırı 50'den 30 piksele düşürür. Simple kararında FFT kullanılmaz. Nihai GUI, Improved için DualStrict maskesini kullanır. Birleşim piksel bazında mantıksal VEYA'dır. İki dalın ortak pikseli bir kez sayılır. [Yerel birleştirme](../experiments/dev14/local14.m) · [Üç adayın son maskesi](../experiments/dev14/detect14.m)
 
 ## 6. Alan, konum ve doğrulama
 

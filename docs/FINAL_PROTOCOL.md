@@ -1,6 +1,6 @@
 # CENG471 ID17 — Frozen evaluation protocol
 
-**Current state:** Approved development design, held-out results pending. The real run requires Duhan's explicit approval.
+**Current state:** Duhan approved DualStrict as Improved. The held-out run awaits Zeynep's review and explicit run approval from both team members.
 
 ## Methods and data
 
@@ -20,7 +20,7 @@ Seed 42 selects eight normals per fabric. [56 exact IDs](../audit/cal.csv) are s
 1. Verify the local freeze commit and clean `src`, `config`, `experiments`, manifest and calibration ID list. Check MATLAB R2026b + Image Processing Toolbox.
 2. Verify that the original data and canonical annotations are already installed on the final machine. The evaluator checks file presence once armed. Do not preview held-out inputs or change its manifest. A fresh setup for development is described in [audit setup](../audit/README.md).
 3. Check that `results/final/` has no prior test reservation. Preserve the folder after a real run.
-4. Obtain explicit approval. Only then run the command below from the frozen checkout.
+4. Obtain explicit approval for the run from both team members after Zeynep's review. Only then run the command below from the frozen checkout.
 
 ```matlab
 addpath('experiments')
