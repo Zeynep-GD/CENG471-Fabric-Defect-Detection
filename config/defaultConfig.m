@@ -1,9 +1,9 @@
 function cfg = defaultConfig()
 %DEFAULTCONFIG Return shared settings for the fabric defect project.
-% Algorithm settings are provisional starting values for development data.
+% Final comparison settings and explicitly retained legacy parameters.
 
 % General settings for the single-image workflow.
-cfg.general.defaultMethod = 'baseline';
+cfg.general.defaultMethod = 'improved';
 
 % Preprocessing settings for optional Gaussian smoothing.
 cfg.preprocessing.useGaussian = true;
@@ -27,7 +27,7 @@ cfg.glcm.numGrayLevels = 16;
 cfg.glcm.offsetsPx = [0 1; -1 1; -1 0; -1 -1]; % One [row, column] offset per row, in pixels.
 cfg.glcm.scoreThreshold = 3; % Unitless reference-normalized score.
 
-% Improved method: difference of Gaussians inside an adaptive fabric ROI.
+% Legacy Improved settings for the archived DoG experiment.
 cfg.improved.sigmaPx = [2 8]; % Inner and outer Gaussian standard deviations in pixels.
 cfg.improved.quantile = 0.9999; % Threshold quantile of normal-fabric scores.
 cfg.improved.roi.blockWidthPx = 32;
