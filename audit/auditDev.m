@@ -18,7 +18,8 @@ for m=["improved","baseline","gabor","glcm"]
  for j=1:height(e)
  r=e(j,:); id=r.image_id; ref=[];
  if ~isempty(refs), ref=refs(string({refs.fabricType})==r.fabric_type); end
- a=imread(r.image_path); o=runDetection(a,m,cfg,ref);
+ detector=m;if m=="improved",detector="improved_legacy";end
+ a=imread(r.image_path); o=runDetection(a,detector,cfg,ref);
  g=false(size(a)); mid=0; white=0; alpha=0;
  if r.is_defective
  p="dataset/ground_truth/"+id+"_mask";

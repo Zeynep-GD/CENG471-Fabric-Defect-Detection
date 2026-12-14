@@ -53,30 +53,19 @@ disp(groupsummary(manifest, {'fabric_type', 'is_defective', 'split'}))
 
 Expect 104 logical PNGs in `dataset/ground_truth_binary/` and a manifest with 244 images after three exclusions. Development contains 84 normal and 63 defective images. Test contains 56 normal and 41 defective images. Compare the per-fabric split and, when reproducing on a second checkout, the sorted mask hashes. [Dataset verification](../dataset/README.md#run-and-inspect)
 
-## Generate references for the command line
-
-Baseline runs directly after dataset preparation. Generate the two per-fabric texture references before using Gabor or GLCM with `main`. The default calibration uses all 12 normal development images per fabric and creates the output directory as needed.
-
-```matlab
-addpath(fullfile(pwd, 'config'), fullfile(pwd, 'src'), fullfile(pwd, 'experiments'));
-gaborReference = calibrateGabor(defaultConfig());
-glcmReference = calibrateGLCM(defaultConfig());
-```
-
-The functions create `results/calibration/gaborReference.mat` and `results/calibration/glcmReference.mat`, respectively, if those files are missing. Calibration preserves existing MAT-files. `main` loads the matching MAT-file and selects the reference using the image's fabric code in the manifest. The GUI manages its own caches.
-
 ## Run the single-image command
 
 ```matlab
 main();
+main('dataset/defective/0102_010_03.png', 'improved');
 main('dataset/defective/0025_019_02.png', 'baseline');
 main('dataset/defective/0025_019_02.png', 'gabor');
 main('dataset/defective/0025_019_02.png', 'glcm');
 ```
 
-`main()` selects the first defective development row and uses the default Baseline. For an explicit image, pass a repository-relative path. The texture methods require a matching manifest row. The command prints processing time, predicted area in pixels and as a percentage of the full image, and connected component count. It opens a figure with the source image, preprocessed image, score, raw and final masks, and overlay. If the manifest supplies a mask, it also shows ground truth, the pixel comparison, and precision, recall, F1, and IoU.
+`main()` selects the first defective development row and uses the default Improved (DualStrict). For an explicit image, pass a repository-relative path. Reference-based methods require a matching manifest row. The CLI builds references in memory using the same eight seed-42 normals per fabric as the GUI and final evaluator. The command prints processing time, predicted area in pixels and as a percentage of the full image, and connected component count. It opens a figure with the source image, preprocessed image, score, raw and final masks, and overlay. If the manifest supplies a mask, it also shows ground truth, the pixel comparison, and precision, recall, F1, and IoU.
 
-Use development images while choosing settings. After settings are frozen, a manifest test image requires the explicit third argument in `main(imagePath, method, 'allowTest')`, where `imagePath` is the repository-relative path of the selected test row and `method` is one of the names above. The CLI still prints a held-out warning.
+Use the [frozen protocol](FINAL_PROTOCOL.md) for the controlled final run.
 
 ## Use the GUI
 
@@ -87,13 +76,13 @@ app = fabricDefectApp();
 
 1. Set **Source** to **Development dataset** to browse development images. Set **Filter** to **All**, **Defective**, or **Normal** and **Fabric** to **All** or a code from `00` to `06`. Select a row in the image list. Rows show image ID, fabric code, and label. A **[reference]** normal helped build the texture references, so its texture result is optimistic.
 2. To inspect another image, select **External file** and click **Open file...**. Browse to the image and confirm the selection. The dialog offers PNG, JPEG, TIFF, BMP, GIF, and an all-files choice. The development filters and list are disabled in this mode. A file outside the dataset has Baseline available unless it is byte-identical to a development image, in which case the app recovers its fabric and ground truth. Within the dataset folder, the app accepts development image paths. Held-out images and their byte-identical copies are blocked.
-3. Choose **Baseline**, **Gabor**, or **GLCM** under **Method**. Check **Fabric ROI** to restrict predictions to the detected fabric region and use the corresponding texture references. It starts unchecked. Changing this setting clears results, so run detection again.
+3. Choose **Baseline**, **Gabor**, **GLCM**, or **Improved** under **Method**. Check **Fabric ROI** to restrict predictions to the detected fabric region and use the corresponding texture references. It starts unchecked. Improved always uses its own ROI. Changing this setting clears results, so run detection again.
 4. Click **Run** for the selected method. The **Single Method** tab shows the original, preprocessed image, score map, final defect mask, red prediction overlay, and ground truth comparison when available. Green marks true positives, red false positives, and blue false negatives. The table shows predicted area, area percentage, region count, runtime, precision, recall, F1, and IoU. Undefined metrics and metrics without ground truth are displayed as `n/a`. A known normal development image uses an empty ground truth mask.
 5. Click **Compare all** to open **Compare Methods** with the original image, ground truth, a prediction overlay per method, and one metrics row per method. The **Reason** column explains unavailable methods or failures. Click either tab to inspect its views. Read the status under the controls for progress, messages, and reference warnings.
 6. Use **Zoom in** to halve the visible span around the center or **Zoom out** to double it up to the full frame. The image panels in a tab move together. Use the axes toolbar's **Pan**, **Zoom In**, and **Zoom Out** controls for local inspection. With **Pan** active, drag across an image. **Reset zoom** restores the full view in both tabs.
 7. Click **Open full figure** to see the selected method's detailed figure, including raw and cleaned masks. The button becomes available when the method currently selected under **Method** has a result from **Run** or **Compare all**.
 
-On first use of Gabor or GLCM at each ROI setting, the app builds both references using eight normal development images per fabric. Let the **Building references** dialog finish. The app caches the two settings in `results/calibration/guiReferences_full.mat` and `results/calibration/guiReferences_roi.mat`.
+For Improved, the app builds and shares its DualStrict references in memory. On first use of Gabor or GLCM at each ROI setting, the app builds both references using eight normal development images per fabric. Let the **Building references** dialog finish. The app caches the two settings in `results/calibration/guiReferences_full.mat` and `results/calibration/guiReferences_roi.mat`.
 
 ## Run the checks
 
@@ -111,12 +100,12 @@ testRunDetection();
 testEvaluateDev();
 ```
 
-With the prepared AFID dataset installed, run the GUI checks. The first uses a hidden app and checks held-out file rejection. The second opens a window and exercises the controls with UI gestures. These checks need the local dataset, including test files for the rejection checks.
+The isolated suite uses synthetic files, including synthetic hold-out guard fixtures. The real-data GUI regression uses development images only.
 
 ```matlab
-addpath(fullfile(pwd, 'tests'));
-testGui();
-testGuiInteraction();
+addpath('audit','tests')
+checkHandover(true)
+testGuiDevCandidates
 ```
 
 ## Troubleshooting

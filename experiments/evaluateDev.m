@@ -84,7 +84,7 @@ for method = methods
     calibrate = ~isempty(quantile) && ~any(method == ["gabor_revised","improved"]);
     setupError = [];
     try
-        [detector,cfgMethod,refs] = methodSetup(method,cfg,calibration.image_id,revisedPath);
+        [detector,cfgMethod,refs] = methodSetup(method,cfg,calibration,revisedPath);
     catch exception
         if calibrate
             rethrow(exception);
@@ -166,11 +166,12 @@ end
 rows = rows(indices,:);
 end
 
-function [detector,cfg,refs] = methodSetup(method,cfg,calibrationIds,revisedPath)
+function [detector,cfg,refs] = methodSetup(method,cfg,calibration,revisedPath)
 %METHODSETUP Prepare the detector configuration and its reference array.
 
 detector = method;
 refs = [];
+calibrationIds = calibration.image_id;
 switch method
     case "gabor"
         if isfield(cfg.general,'useFabricROI') && cfg.general.useFabricROI
@@ -187,8 +188,8 @@ switch method
         cfg.glcm.referenceImageIds = calibrationIds;
         refs = calibrateGLCM(cfg);
     case "improved"
-        cfg.improved.referenceImageIds = calibrationIds;
-        refs = calibrateImproved(cfg);
+        root = fileparts(fileparts(mfilename('fullpath')));
+        refs = calibrateFinalImproved(calibration,root);
 end
 end
 
@@ -221,7 +222,9 @@ result = runDetection(raw,detector,cfg,ref);
 roiExcludedGtPx = 0;
 if row.is_defective
     gt = imread(fullfile(root,row.mask_path));
-    if isfield(cfg,'general') && isfield(cfg.general,'useFabricROI') && cfg.general.useFabricROI
+    if isfield(result,'roi')
+        roiExcludedGtPx = nnz(gt & ~result.roi);
+    elseif isfield(cfg,'general') && isfield(cfg.general,'useFabricROI') && cfg.general.useFabricROI
         roi = detectFabricROI(result.processed,cfg);
         roiExcludedGtPx = nnz(gt & ~roi);
     end

@@ -29,8 +29,8 @@ ref = struct('improved',model);
 assert(islogical(mask) && isequal(size(mask),size(spot)) && isequal(size(score),size(spot)));
 assert(any(mask(95:113,1195:1213),'all'),'The spot was not detected.');
 assert(~any(mask(:,1:192),'all'),'Detections outside the ROI.');
-result = runDetection(uint8(255*spot),'improved',cfg,ref);
-assert(result.stats.count >= 1 && strcmp(result.method,'improved'));
+result = runDetection(uint8(255*spot),'improved_legacy',cfg,ref);
+assert(result.stats.count >= 1 && strcmp(result.method,'improved_legacy'));
 
 bad = cfg;
 bad.improved.sigmaPx = [1 4];

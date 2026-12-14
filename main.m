@@ -4,7 +4,7 @@ function main(imagePath, method, testPermission)
 repoRoot = fileparts(mfilename('fullpath'));
 originalPath = path;
 restorePath = onCleanup(@() path(originalPath));
-addpath(fullfile(repoRoot, 'config'), fullfile(repoRoot, 'src'));
+addpath(fullfile(repoRoot, 'config'), fullfile(repoRoot, 'src'), fullfile(repoRoot, 'experiments'));
 cfg = defaultConfig();
 if nargin < 2
     method = cfg.general.defaultMethod;
@@ -39,58 +39,23 @@ else
 end
 
 ref = [];
-if isequal(method, 'gabor') || isequal(method, "gabor")
-    refPath = fullfile(repoRoot, 'results', 'calibration', 'gaborReference.mat');
-    if ~isfile(refPath)
-        error('main:MissingGaborReference', ['Missing results/calibration/gaborReference.mat. ' ...
-            'From the repository root, add config, src, and experiments to the MATLAB path and run ' ...
-            'gaborReference = calibrateGabor(defaultConfig()).']);
-    end
+method = string(method);
+if any(method == ["gabor","glcm","improved"])
     if isempty(row)
-        error('main:UnknownFabric', 'Gabor detection requires an image with a manifest fabric type.');
+        error('main:UnknownFabric', 'This method requires a manifest fabric type.');
     end
-    data = load(refPath, 'gaborReference');
-    refs = data.gaborReference;
-    fabricType = manifest.fabric_type(row);
-    index = find(string({refs.fabricType}) == fabricType, 1);
-    if isempty(index)
-        error('main:FabricReferenceMissing', 'No Gabor reference exists for fabric %s.', fabricType);
+    calibration = splitGaborDevelopment(manifest,cfg.experiment.randomSeed);
+    switch method
+        case "gabor"
+            cfg.gabor.referenceImageIds = calibration.image_id;
+            refs = calibrateGabor(cfg);
+        case "glcm"
+            cfg.glcm.referenceImageIds = calibration.image_id;
+            refs = calibrateGLCM(cfg);
+        case "improved"
+            refs = calibrateFinalImproved(calibration,repoRoot);
     end
-    ref = refs(index);
-elseif isequal(method, 'glcm') || isequal(method, "glcm")
-    refPath = fullfile(repoRoot, 'results', 'calibration', 'glcmReference.mat');
-    if ~isfile(refPath)
-        error('main:MissingGLCMReference', ['Missing results/calibration/glcmReference.mat. ' ...
-            'From the repository root, add config, src, and experiments to the MATLAB path and run ' ...
-            'glcmReference = calibrateGLCM(defaultConfig()).']);
-    end
-    if isempty(row)
-        error('main:UnknownFabric', 'GLCM detection requires an image with a manifest fabric type.');
-    end
-    data = load(refPath, 'glcmReference');
-    refs = data.glcmReference;
-    fabricType = manifest.fabric_type(row);
-    index = find(string({refs.fabricType}) == fabricType, 1);
-    if isempty(index)
-        error('main:FabricReferenceMissing', 'No GLCM reference exists for fabric %s.', fabricType);
-    end
-    ref = refs(index);
-elseif isequal(method, 'improved') || isequal(method, "improved")
-    refPath = fullfile(repoRoot, 'results', 'calibration', 'improvedReference.mat');
-    if ~isfile(refPath)
-        error('main:MissingImprovedReference', ['Missing results/calibration/improvedReference.mat. ' ...
-            'From the repository root, add config, src, and experiments to the MATLAB path and run ' ...
-            'improvedReference = calibrateImproved(defaultConfig()).']);
-    end
-    if isempty(row)
-        error('main:UnknownFabric', 'Improved detection requires an image with a manifest fabric type.');
-    end
-    data = load(refPath, 'improvedReference');
-    index = find(string({data.improvedReference.fabricType}) == manifest.fabric_type(row), 1);
-    if isempty(index)
-        error('main:FabricReferenceMissing', 'No improved reference exists for this fabric.');
-    end
-    ref = data.improvedReference(index);
+    ref = refs(string({refs.fabricType}) == manifest.fabric_type(row));
 end
 
 raw = imread(fullfile(repoRoot, imagePath));

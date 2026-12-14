@@ -7,10 +7,13 @@ mkdir(fixture);
 originalPath = path;
 originalFolder = pwd;
 cleanup = onCleanup(@() removeFixture(fixture,originalPath,originalFolder));
-normalIds = makeFixture(root,fixture);
+makeFixture(root,fixture);
 cd(fixture);
 addpath(fullfile(fixture,'experiments'));
 assert(strcmp(which('evaluateFinal'),fullfile(fixture,'experiments','evaluateFinal.m')));
+manifest = readCsv(fullfile(fixture,'dataset','manifest.csv'),{'image_id','fabric_type','split'});
+[calibration,~] = splitGaborDevelopment(manifest,42);
+normalIds = calibration.image_id;
 
 expectError(@() evaluateFinal('Split',"test"),'evaluateFinal:TestConfirmationRequired');
 expectError(@() evaluateFinal('Split',"test",'ConfirmTest',1), ...
@@ -37,13 +40,13 @@ files = ["per_image.csv","summary.csv","summary_by_fabric.csv", ...
     "references_thresholds.csv","protocol.txt","errors.csv"];
 assert(all(isfile(fullfile(out,files))));
 methods = ["baseline";"gabor";"glcm";"improved"];
-main = summary(summary.excluded == "",:);
+primary = summary(summary.excluded == "",:);
 excluded = summary(summary.excluded == "0080_036_01",:);
-assert(isequal(main.method,methods) && isequal(excluded.method,methods));
-assert(all(main.plannedImageCount == 3 & main.imageCount == 2 & main.errorCount == 1));
-assert(all(main.defectiveImageCount == 2 & main.normalImageCount == 1));
-assert(all(main.macroF1Count == 2 & main.macroIoUCount == 2));
-assert(all(main.defectiveImageDetectionRate == excluded.defectiveImageDetectionRate / 2));
+assert(isequal(primary.method,methods) && isequal(excluded.method,methods));
+assert(all(primary.plannedImageCount == 3 & primary.imageCount == 2 & primary.errorCount == 1));
+assert(all(primary.defectiveImageCount == 2 & primary.normalImageCount == 1));
+assert(all(primary.macroF1Count == 2 & primary.macroIoUCount == 2));
+assert(all(primary.defectiveImageDetectionRate == excluded.defectiveImageDetectionRate / 2));
 assert(all(excluded.plannedImageCount == 2 & excluded.errorCount == 0));
 
 rows = readCsv(fullfile(out,'per_image.csv'),{'image_id','fabric_type','method','note'});
@@ -64,19 +67,32 @@ assert(isfolder(examples) && numel(dir(fullfile(examples,'*.png'))) == 12);
 overlay = imread(fullfile(examples,'baseline_best_1_0000_001_00.png'));
 assert(isequal(size(overlay),[64 128 3]));
 protocol = fileread(fullfile(out,'protocol.txt'));
-assert(contains(protocol,'Split: dev') && contains(protocol,"00: " + join(normalIds,', ')));
+assert(contains(protocol,'Split: dev') && all(contains(protocol,normalIds)));
 assert(contains(protocol,'Default configuration:'));
+originalVisibility = get(groot,'DefaultFigureVisible');
+set(groot,'DefaultFigureVisible','off');
+restoreVisibility = onCleanup(@() set(groot,'DefaultFigureVisible',originalVisibility));
+initialFigures = findall(groot,'Type','figure');
+cliOutput = evalc('main("dataset/0000_001_00.png","improved")');
+assert(contains(cliOutput,'Total defect area:'))
+delete(setdiff(findall(groot,'Type','figure'),initialFigures))
 disp('evaluateFinal checks passed.');
 end
 
-function normalIds = makeFixture(root,fixture)
+function makeFixture(root,fixture)
 %MAKEFIXTURE Copy evaluator code and create twelve normal and two defective dev rows.
 
 copyfile(fullfile(root,'config'),fullfile(fixture,'config'));
 copyfile(fullfile(root,'src'),fullfile(fixture,'src'));
+copyfile(fullfile(root,'main.m'),fixture);
 mkdir(fullfile(fixture,'experiments'));
-for file = ["evaluateFinal.m","calibrateGabor.m","calibrateGLCM.m","calibrateImproved.m"]
+for file = ["evaluateFinal.m","calibrateGabor.m","calibrateGLCM.m","calibrateFinalImproved.m","splitGaborDevelopment.m"]
     copyfile(fullfile(root,'experiments',file),fullfile(fixture,'experiments'));
+end
+for folder = ["dev14","step1_roi_ablation","step2_postprocessing","step3_detector_improvement","step4_final_refinement"]
+    destination = fullfile(fixture,'experiments',folder);
+    mkdir(destination);
+    copyfile(fullfile(root,'experiments',folder,'*.m'),destination);
 end
 mkdir(fullfile(fixture,'dataset'));
 normalIds = compose('0100_000_%02d',(1:12)');

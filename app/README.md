@@ -9,8 +9,8 @@ app = fabricDefectApp();
 
 Select a development image or open an external file, then click **Run** or **Compare all**. Use **Zoom in** / **Zoom out** and drag an image to pan. **Reset zoom** restores the full view.
 
-The **Method** menu lists Baseline, Gabor, GLCM, and Improved. **Compare all** shows an overlay and a metrics row for each method. Improved uses its own fabric ROI, so the **Fabric ROI** checkbox does not apply to it.
+The **Method** menu lists Baseline, Gabor, GLCM, and Improved. Improved uses the frozen DualStrict method and owns its fabric ROI. **Compare all** displays the four overlays and metrics. Scroll to see the full comparison.
 
-Held-out test images and byte-identical copies are blocked. External images have Baseline only unless their bytes match a development image. Gabor, GLCM, and Improved use the same eight normal reference images per fabric. The first use of each ROI setting may take time to build its GUI cache in `results/calibration`. Reference images are marked because their results are optimistic.
+Held-out test paths and external byte-identical copies are blocked. External images have Baseline only unless their bytes match a development image. All reference-based methods use the same eight normal images per fabric. The original methods cache their references in `results/calibration`, and Improved builds one in-memory DualStrict reference per fabric for the current app window. Reference images are marked because their results are optimistic.
 
-To run the GUI checks, use `addpath('tests'); testGui; testGuiInteraction` from the repository root (the second one opens a window and clicks every control).
+To inspect the dev results and known misses, see the [Turkish tutorial](../docs/DEV_CANDIDATES_TR.md). For the seed-42 GUI regression, run `addpath('tests'); testGuiDevCandidates` from the root with prepared dev images. Run legacy GUI tests with synthetic data via `addpath('audit'); checkHandover(true)`.

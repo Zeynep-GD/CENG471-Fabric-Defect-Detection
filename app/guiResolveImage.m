@@ -31,12 +31,6 @@ info.reason = "Held-out test images cannot be opened in this app.";
 if any(samePath(actual,testPaths) | samePath(requested,testPaths))
     return;
 end
-for testPath = reshape(testPaths,1,[])
-    if sameBytes(file,java.io.File(char(testPath)))
-        return;
-    end
-end
-
 catalog = guiImageCatalog();
 devPaths = replace(fullfile(root,catalog.image_path),["/", "\"],filesep);
 dataset = fullfile(root,'dataset');
@@ -52,6 +46,18 @@ if isempty(row) && startsWith(actual,actualDataset + filesep,'IgnoreCase',ispc)
     if isempty(row)
         info.reason = "Only development image paths can be opened from the dataset folder.";
         return;
+    end
+end
+canonicalDev = false;
+if ~isempty(row)
+    relativePath = extractAfter(devPaths(row),strlength(string(dataset)));
+    canonicalDev = samePath(actual,actualDataset + relativePath);
+end
+if ~canonicalDev
+    for testPath = reshape(testPaths,1,[])
+        if sameBytes(file,java.io.File(char(testPath)))
+            return;
+        end
     end
 end
 if isempty(row)
