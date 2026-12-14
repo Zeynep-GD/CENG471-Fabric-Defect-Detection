@@ -5,6 +5,7 @@ root=fileparts(fileparts(mfilename('fullpath')));
 old=pwd; oldPath=path; state=rng;
 tmp=tempname; mkdir(tmp);
 guard=onCleanup(@()restore(tmp,old,oldPath,state));
+copyfile(fullfile(root,'main.m'),tmp)
 for folder=["app","src","config","tests","experiments","experiments/dev14", ...
  "experiments/step1_roi_ablation","experiments/step2_postprocessing", ...
  "experiments/step3_detector_improvement","experiments/step4_final_refinement"]
