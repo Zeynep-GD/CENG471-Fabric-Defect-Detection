@@ -9,16 +9,15 @@ root = fileparts(fileparts(mfilename('fullpath')));
 addpath(fullfile(root,'config'), fullfile(root,'src'), fullfile(root,'experiments'), fullfile(root,'app'));
 
 methods = ["Baseline","Gabor","GLCM","Improved"];
-methodDescriptions = ["Baseline flags pixels that differ in brightness from their neighbors.", ...
-    "Gabor compares textures at different scales and directions with normal fabric.", ...
-    "GLCM flags patterns of neighboring shades that are unusual for the fabric.", ...
-    "Improved uses Fourier, DoG and weave repetition in its own fabric ROI. The checkbox does not apply."];
+methodDescriptions = ["Baseline uses a calibrated 31x31 brightness residual.", ...
+    "Gabor uses calibrated RMS across 12 reflected texture channels.", ...
+    "GLCM uses the strongest robust texture deviation in 12x12 windows.", ...
+    "Improved combines DualStrict weave detection with dark spot recovery and boundary refinement."];
 methodCount = numel(methods);
-needsReference = methods ~= "Baseline";
+needsReference = true(size(methods));
 sources = ["Development dataset","External file"];
-noReference = "No reference for this fabric. Only Baseline is available for an unrecognized image.";
+noReference = "No reference for this fabric. Select a supported development scan.";
 referenceNote = "This image helped build the normal references. Its result is optimistic.";
-improvedRefs = [];
 catalog = table();
 info = [];
 raw = [];
@@ -45,7 +44,7 @@ uilabel(left,'Text','Method');
 method = uidropdown(left,'Items',cellstr(methods),'ValueChangedFcn',@(~,~) methodChanged());
 methodDescription = uilabel(left,'Text',methodDescriptions(methods == method.Value), ...
     'WordWrap','on','VerticalAlignment','top');
-roi = uicheckbox(left,'Text','Fabric ROI','Value',false,'ValueChangedFcn',@(~,~) roiChanged());
+roi = uicheckbox(left,'Text','Fabric ROI (required)','Value',true,'Enable','off');
 runButton = uibutton(left,'Text','Run','ButtonPushedFcn',@(~,~) runSelected());
 compareButton = uibutton(left,'Text','Compare all','ButtonPushedFcn',@(~,~) compareAll());
 zoomRow = uigridlayout(left,[1 2],'Padding',[0 0 0 0],'ColumnSpacing',4);
@@ -245,11 +244,6 @@ end
         setReadyStatus();
     end
 
-    function roiChanged()
-        clearResults();
-        setReadyStatus();
-    end
-
     function setReadyStatus()
         if isempty(info)
             setStatus('Choose an image to run detection.');
@@ -258,11 +252,12 @@ end
         elseif info.isDataset
             setStatus("Ready to run " + info.imageId + " (fabric " + info.fabricType + ").");
         else
-            setStatus('External image ready for Baseline.');
+            setStatus(noReference);
         end
     end
 
     function result = runSelected()
+        methodDescription.Text = methodDescriptions(methods == method.Value);
         outputs = runMethods(find(methods == method.Value),false);
         result = outputs{1};
     end
@@ -293,12 +288,12 @@ end
             drawnow limitrate nocallbacks;
 
             cfg = defaultConfig();
-            cfg.gabor.useFabricROI = roi.Value;
+            cfg.general.fabricType = info.fabricType;
             refs = [];
             referenceError = [];
-            if any(ismember(methods(indices),["Gabor","GLCM"])) && info.fabricType ~= ""
+            if info.fabricType ~= ""
                 try
-                    refs = loadReferences(roi.Value);
+                    refs = loadReferences(lower(methods(indices)));
                 catch exception
                     referenceError = exception;
                 end
@@ -315,23 +310,12 @@ end
                     reason = noReference;
                 else
                     try
-                        ref = [];
                         detector = lower(name);
-                        if detector == "improved"
-                            if isempty(improvedRefs)
-                                setStatus('Building Improved references from normal development images...');
-                                drawnow limitrate nocallbacks
-                                improvedRefs = calibrateFinalImproved(catalog(catalog.isReference,:),root);
-                            end
-                            ref = improvedRefs(string({improvedRefs.fabricType}) == info.fabricType);
-                        elseif needsReference(k)
-                            if ~isempty(referenceError)
-                                rethrow(referenceError);
-                            end
-                            matches = refs.(detector);
-                            ref = matches(string({matches.fabricType}) == info.fabricType);
+                        if ~isempty(referenceError)
+                            rethrow(referenceError);
                         end
-                        cfg.general.useFabricROI = roi.Value && detector ~= "improved";
+                        matches = refs.(detector);
+                        ref = matches([matches.fabricType]==info.fabricType);
                         result = runDetection(raw,detector,cfg,ref);
                         if comparing
                             drawOverlay(overlayAx,raw,result.mask);
@@ -374,10 +358,10 @@ end
         end
     end
 
-    function refs = loadReferences(useROI)
+    function refs = loadReferences(requested)
         dialog = [];
         try
-            refs = guiReferences(useROI,@updateProgress);
+            refs = guiReferences(true,@updateProgress,requested);
         catch exception
             finishProgress();
             rethrow(exception);

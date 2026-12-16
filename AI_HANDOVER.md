@@ -1,5 +1,9 @@
 # CENG471 ID17 · Ajan başlangıcı
 
+## R07-B integration
+
+Production now selects baseline_cal20, gabor_cal6, glcm_smallWindow and improved_marginAB. Team freeze approval is pending. See [the current protocol](docs/FINAL_PROTOCOL.md). Earlier handovers below describe the pre-integration state.
+
 ## 16 Aralık devir güncellemesi
 
 Dört yöntemin geliştirme deneyleri ve iki bağımsız denetim tamamlandı. Sunum ve canlı demo 18 Aralık Cuma, kod ve rapor teslimi gelecek hafta. Zeynep'in entegrasyon ve doğrulama sırası için [güncel devir bölümünü](docs/HANDOVER_ZEYNEP.md#16-aralık-entegrasyon-ve-teslim-devri) okuyun. Aşağıdaki 14 Aralık açıklamaları mevcut üretim sürümünün geçmişidir.

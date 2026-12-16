@@ -6,6 +6,7 @@ originalPath = path;
 restorePath = onCleanup(@() path(originalPath));
 addpath(fullfile(repoRoot, 'src'), fullfile(repoRoot, 'config'));
 cfg = defaultConfig();
+cfg.general.legacy = true;
 
 gray = zeros(64, 83, 'uint8');
 gray(22:40, 31:49) = 255;

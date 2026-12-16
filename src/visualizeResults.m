@@ -23,7 +23,11 @@ imshow(result.processed, 'Parent', ax);
 title(ax, 'Preprocessed');
 ax = nexttile(layout);
 imshow(result.score, [], 'Parent', ax);
-title(ax, 'Score map');
+if isfield(result,'scoreTitle')
+    title(ax,result.scoreTitle);
+else
+    title(ax,'Score map');
+end
 ax = nexttile(layout);
 imshow(result.rawMask, 'Parent', ax);
 title(ax, 'Raw mask');

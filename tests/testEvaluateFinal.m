@@ -59,7 +59,8 @@ assert(isequal(logged.method,methods) && all(logged.image_id == "0080_036_01"));
 byFabric = readCsv(fullfile(out,'summary_by_fabric.csv'),{'fabric_type','method'});
 assert(height(byFabric) == height(summary) && all(byFabric.fabric_type == "00"));
 thresholds = readCsv(fullfile(out,'references_thresholds.csv'),{'fabric_type','method'});
-assert(height(thresholds) == 1 && thresholds.method == "improved" && thresholds.fabric_type == "00");
+assert(isequal(thresholds.method,methods) && all(thresholds.fabric_type=="00" & isfinite(thresholds.threshold)));
+thresholds = thresholds(thresholds.method=="improved",:);
 assert(isfinite(thresholds.threshold) && thresholds.quantile == 0.9999);
 
 examples = fullfile(out,'examples');
@@ -86,7 +87,7 @@ copyfile(fullfile(root,'config'),fullfile(fixture,'config'));
 copyfile(fullfile(root,'src'),fullfile(fixture,'src'));
 copyfile(fullfile(root,'main.m'),fixture);
 mkdir(fullfile(fixture,'experiments'));
-for file = ["evaluateFinal.m","calibrateGabor.m","calibrateGLCM.m","calibrateFinalImproved.m","splitGaborDevelopment.m"]
+for file = ["evaluateFinal.m","selectedReferences.m","calibrateGabor.m","calibrateGLCM.m","calibrateFinalImproved.m","splitGaborDevelopment.m"]
     copyfile(fullfile(root,'experiments',file),fullfile(fixture,'experiments'));
 end
 for folder = ["dev14","step1_roi_ablation","step2_postprocessing","step3_detector_improvement","step4_final_refinement"]

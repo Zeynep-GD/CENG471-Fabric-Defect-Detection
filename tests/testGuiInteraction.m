@@ -51,8 +51,8 @@ for name = methods
     assert(size(app.singleMetrics.Data,1) == 1,'%s Run failed: %s',name,app.status.Text);
     assert(strcmp(app.openFullFigureButton.Enable,'on'));
 end
-assert(contains(app.methodDescription.Text,'its own fabric ROI'));
-assert(contains(app.methodDescription.Text,'checkbox does not apply'));
+assert(contains(app.methodDescription.Text,'dark spot recovery'));
+assert(strcmp(app.roi.Enable,'off') && app.roi.Value);
 original = findobj(app.singleAxes(1),'Type','image');
 preprocessed = findobj(app.singleAxes(2),'Type','image');
 assert(isequal(preprocessed.CData,preprocessImage(original.CData,defaultConfig())));
@@ -87,14 +87,12 @@ test.press(app.zoomOutButton);
 test.press(app.zoomOutButton);
 assert(abs(diff(app.compareAxes(end).XLim) - 4096) < 1,'Zoom out failed.');
 
-% ROI checkbox clears old results and still runs.
-test.choose(app.roi,true);
-assert(isempty(app.compareMetrics.Data));
+% The mandatory ROI survives repeat comparison.
 test.press(app.compareButton);
 assert(isequal(string(app.compareMetrics.Data(:,1)),methods.'),'Compare with ROI failed: %s',app.status.Text);
 assert(all(cellfun(@isnumeric,app.compareMetrics.Data(:,2))));
 assert(isequal(overlays(4).Children(1).AlphaData,improvedAlpha));
-test.choose(app.roi,false);
+assert(strcmp(app.roi.Enable,'off') && app.roi.Value);
 
 % Source dropdown and Open file with an external image.
 test.choose(app.source,'External file');
@@ -109,7 +107,7 @@ test.press(app.runButton);
 assert(contains(app.status.Text,'No reference') && isempty(app.singleMetrics.Data));
 test.choose(app.method,'Baseline');
 test.press(app.runButton);
-assert(size(app.singleMetrics.Data,1) == 1,app.status.Text);
+assert(contains(app.status.Text,'No reference') && isempty(app.singleMetrics.Data));
 
 % A held-out test file is refused with a dialog.
 opts = detectImportOptions(fullfile(root,'dataset','manifest.csv'),'Delimiter',',');

@@ -1,5 +1,12 @@
 function summary = evaluateDev(varargin)
 %EVALUATEDEV Score detector configurations on held-out development rows.
+% Selected production evaluation is the default. Use 'Legacy',true for historical studies.
+if numel(varargin)<2 || ~strcmpi(varargin{1},'Legacy') || ~isequal(varargin{2},true)
+    assert(~any(strcmpi(varargin(1:2:end),'Split')),'Only development evaluation is permitted.');
+    summary = evaluateFinal('Split',"dev",varargin{:});
+    return
+end
+varargin = varargin(3:end);
 % Methods selects detectors, MaxImages caps evaluation, and OutputFolder sets the run directory.
 % UseROI enables the common fabric ROI for baseline, Gabor and GLCM.
 % ThresholdQuantile calibrates these detectors on each fabric's normal reference images.
@@ -33,6 +40,7 @@ originalPath = path;
 restorePath = onCleanup(@() path(originalPath));
 addpath(fullfile(root,'config'),fullfile(root,'src'),fullfile(root,'experiments'));
 cfg = defaultConfig();
+cfg.general.legacy = true;
 useROI = parser.Results.UseROI;
 if useROI
     cfg.general.useFabricROI = true;
@@ -183,6 +191,7 @@ switch method
         saved = load(revisedPath,'selectedCfg','gaborReference');
         detector = "gabor";
         cfg = saved.selectedCfg;
+        cfg.general.legacy = true;
         refs = saved.gaborReference;
     case "glcm"
         cfg.glcm.referenceImageIds = calibrationIds;

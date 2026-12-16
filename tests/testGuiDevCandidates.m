@@ -4,9 +4,10 @@ root = fileparts(fileparts(mfilename('fullpath')));
 oldPath = path;
 cleanupPath = onCleanup(@() path(oldPath));
 addpath(fullfile(root,'app'));
-folder = fullfile(root,'results','metrics','dev14');
+folder = fullfile(root,'results','metrics','marginAB');
 if ~isfolder(folder), mkdir(folder); end
-archived = readtable(fullfile(root,'audit','dualstrict_seed42.csv'),'TextType','string');
+archived = readtable(fullfile(root,'audit','fair16_codex','improved_cases.csv'),'TextType','string');
+archived = archived(archived.method=="improved_marginAB",:);
 app = fabricDefectApp('Visible','off');
 closeApp = onCleanup(@() delete(app.figure));
 catalog = guiImageCatalog();
@@ -45,9 +46,9 @@ app.roi.Value = true;
 app.method.Value = 'Improved';
 single = app.runSelected();
 assert(~isempty(single) && nnz(single.mask)==25827+3823)
-app.roi.Value = false;
+assert(strcmp(app.roi.Enable,'off') && app.roi.Value);
 mixed = app.compareAll();
 assert(numel(mixed)==4 && all(~cellfun(@isempty,mixed)),app.status.Text)
 assert(isequal(mixed{4}.mask,single.mask))
-fprintf('PASS: 91 Improved GUI predictions matched DualStrict. Run and Compare all passed.\n')
+fprintf('PASS: 91 Improved GUI predictions matched marginAB. Run and Compare all passed.\n')
 end

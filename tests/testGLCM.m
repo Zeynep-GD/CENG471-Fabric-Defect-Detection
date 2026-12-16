@@ -9,6 +9,7 @@ restoreRng = onCleanup(@() rng(originalRng));
 addpath(fullfile(repoRoot, 'src'), fullfile(repoRoot, 'config'));
 rng(42, 'twister');
 cfg = defaultConfig();
+cfg.general.legacy = true;
 
 testQuantizationAndHandExample(cfg);
 testToolboxAgreement(cfg);

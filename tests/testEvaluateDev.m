@@ -14,7 +14,7 @@ assert(strcmp(which('evaluateDev'),fullfile(fixture,'experiments','evaluateDev.m
 
 methods = ["baseline","gabor","glcm"];
 out = fullfile(fixture,'results','metrics','full');
-summary = evaluateDev('Methods',methods,'OutputFolder',out);
+summary = evaluateDev('Legacy',true,'Methods',methods,'OutputFolder',out);
 files = ["per_image.csv","summary.csv","summary_by_fabric.csv","protocol.txt"];
 assert(all(isfile(fullfile(out,files))));
 assert(~isfile(fullfile(out,'errors.csv')));
@@ -62,7 +62,7 @@ calibrationIds = setdiff(normalDev,images.image_id);
 assert(numel(calibrationIds) == 8 && contains(protocol,"00: " + join(calibrationIds,', ')));
 
 roiOut = fullfile(fixture,'results','metrics','roi');
-roiSummary = evaluateDev('Methods',methods,'UseROI',true,'OutputFolder',roiOut);
+roiSummary = evaluateDev('Legacy',true,'Methods',methods,'UseROI',true,'OutputFolder',roiOut);
 roiImages = readImageCsv(fullfile(roiOut,'per_image.csv'));
 assert(~isfile(fullfile(roiOut,'errors.csv')));
 assert(~isfolder(fullfile(fixture,'results','calibration')));
@@ -80,7 +80,7 @@ assert(all(roiSummary.roiExcludedGtPx(roiSummary.excluded ~= "") == 0));
 
 checkThresholdQuantile(fixture);
 quantileOut = fullfile(fixture,'quantile');
-quantileSummary = evaluateDev('Methods',methods,'ThresholdQuantile',0.99, ...
+quantileSummary = evaluateDev('Legacy',true,'Methods',methods,'ThresholdQuantile',0.99, ...
     'UseROI',true,'MaxImages',2,'OutputFolder',quantileOut);
 assert(all(quantileSummary.imageCount(quantileSummary.excluded == "") == 2));
 assert(~isfile(fullfile(quantileOut,'errors.csv')));
@@ -100,7 +100,7 @@ restoreWarning = onCleanup(@() warning(warningState));
 warning('on',warningId);
 lastwarn('');
 quickOut = fullfile(fixture,'quick');
-quick = evaluateDev('Methods',["baseline","gabor_revised"],'MaxImages',2,'OutputFolder',quickOut);
+quick = evaluateDev('Legacy',true,'Methods',["baseline","gabor_revised"],'MaxImages',2,'OutputFolder',quickOut);
 [~,lastWarningId] = lastwarn;
 assert(strcmp(lastWarningId,warningId) && all(quick.method == "baseline"));
 quickImages = readImageCsv(fullfile(quickOut,'per_image.csv'));
@@ -113,7 +113,7 @@ assert(contains(fileread(fullfile(quickOut,'protocol.txt')),'Methods skipped: ga
 defectId = quickImages.image_id(quickImages.is_defective == 1);
 writeGarbage(fullfile(fixture,manifest.mask_path(manifest.image_id == defectId)));
 errorOut = fullfile(fixture,'with_error');
-withError = evaluateDev('Methods',"baseline",'MaxImages',2,'OutputFolder',errorOut);
+withError = evaluateDev('Legacy',true,'Methods',"baseline",'MaxImages',2,'OutputFolder',errorOut);
 logged = readImageCsv(fullfile(errorOut,'errors.csv'));
 assert(height(logged) == 1 && logged.image_id == defectId && logged.method == "baseline");
 assert(strlength(string(logged.message)) > 0);
@@ -246,7 +246,7 @@ function assertFolderExistsError(out,methods)
 %ASSERTFOLDEREXISTSERROR Check that an existing output directory is rejected.
 
 try
-    evaluateDev('Methods',methods,'OutputFolder',out);
+    evaluateDev('Legacy',true,'Methods',methods,'OutputFolder',out);
 catch exception
     assert(strcmp(exception.identifier,'evaluateDev:OutputFolderExists'),exception.message);
     return;

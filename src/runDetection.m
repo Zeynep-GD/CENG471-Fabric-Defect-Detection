@@ -10,6 +10,10 @@ end
 if ~ismember(method, {'baseline','gabor','glcm','improved','improved_legacy'})
     error('runDetection:InvalidMethod', 'Method must be baseline, gabor, glcm, or improved.');
 end
+if ~cfg.general.legacy && ~strcmp(method,'improved_legacy')
+    result = runSelected(raw,string(method),cfg,ref);
+    return
+end
 if strcmp(method, 'baseline') && ~isequal(ref, [])
     error('runDetection:InvalidBaselineReference', 'Pass [] as the baseline reference.');
 end
@@ -22,7 +26,7 @@ timer = tic;
 if strcmp(method,'improved')
     assert(isscalar(ref) && isstruct(ref) && isfield(ref,'dualStrict'), ...
         'runDetection:MissingDualStrictReference','Build a DualStrict reference with calibrateFinalImproved.');
-    restore = improvedDependencies();
+    restore = improvedDependencies(); %#ok<NASGU> Keep the path guard alive until return.
     [mask,parts] = detect14(raw,ref.dualStrict);
     assertMask(mask,imageSize);
     score = parts.hybridScore;
@@ -74,4 +78,48 @@ function assertMask(mask, imageSize)
 
 assert(islogical(mask) && isequal(size(mask), imageSize), ...
     'runDetection:InvalidMask', 'Masks must be logical and match the input height and width.');
+end
+
+
+function result = runSelected(raw,method,cfg,ref)
+assert(isa(raw,'uint8') && ismatrix(raw) && ~isempty(raw), ...
+    'runDetection:InvalidScan','Use a grayscale uint8 scan (0 to 255).');
+fixed = defaultConfig();
+assert(isstruct(ref) && isscalar(ref) && ...
+    all(isfield(ref,{'version','policy','fabricType','ids','threshold'})) && ...
+    ref.version==fixed.selected.(method) && isequal(ref.policy,fixed.selected) && ...
+    isequal(cfg.selected,fixed.selected) && isfinite(ref.threshold) && ...
+    numel(unique(ref.ids))==8,'runDetection:InvalidReference', ...
+    'A compatible calibrated reference is required for %s.',method);
+if isfield(cfg.general,'fabricType')
+    assert(ref.fabricType==cfg.general.fabricType,'runDetection:WrongFabric','Incorrect fabric reference.');
+end
+timer = tic;
+restore = improvedDependencies(); %#ok<NASGU> Keep the path guard alive until return.
+if method=="improved"
+    [~,parts] = detect14(raw,ref.dualStrict);
+    mask = refineMarginAB(raw,parts);
+    roi = parts.roi;
+    processed = parts.processed;
+    rawMask = parts.localSupport | parts.ribbon;
+    score = parts.hybridScore;
+    score(~roi) = 0;
+    label = "Local Fourier-DoG score only (ribbon and recovery in mask)";
+else
+    [feature,processed,roi] = selectedFeatures(raw,method,fixed);
+    local = selectedScore(feature,method,ref.model);
+    cols = roi(1,:);
+    score = zeros(size(raw),'single');
+    score(:,cols) = local;
+    rawMask = false(size(raw));
+    rawMask(:,cols) = local > ref.threshold;
+    mask = false(size(raw));
+    mask(:,cols) = selectedMask(local,ref.threshold,method,fixed);
+    label = "Fabric anomaly score";
+end
+assertMask(mask,size(raw));
+assert(~any(mask(~roi)),'Detection outside fabric ROI.');
+result = struct('processed',processed,'score',score,'rawMask',rawMask,'mask',mask, ...
+    'stats',analyzeDefects(mask),'runtimeSec',toc(timer),'method',char(method), ...
+    'roi',roi,'scoreTitle',label,'version',ref.version,'threshold',ref.threshold);
 end

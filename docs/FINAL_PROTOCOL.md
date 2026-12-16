@@ -1,19 +1,21 @@
-# CENG471 ID17 — Frozen evaluation protocol
+# CENG471 ID17 — R07-B evaluation protocol
 
-**Current state:** Duhan approved DualStrict as Improved. The held-out run awaits Zeynep's review and explicit run approval from both team members.
+**Awaiting explicit team freeze approval.** The previous DualStrict freeze applies only to the historical release. The official run requires a new freeze and explicit approval from both Zeynep and Duhan.
 
 ## Methods and data
 
-| Method | Frozen setting |
+All four methods require a known fabric and an 8-bit grayscale scan. The comparison methods process Step 4 + edge14 retained columns after Gaussian smoothing (sigma 0.8), then reconstruct in full coordinates. The strict threshold is the maximum upper endpoint over eight normal scans after 11 component-aware bisections per scan.
+
+| Method | Selected version and settings |
 |---|---|
-| Baseline | Local 31×31 mean, absolute residual >0.08. |
-| Gabor | Wavelengths 4, 8, 16 px × directions 0°, 45°, 90°, 135°. Normal channel z-RMS >3. |
-| GLCM | 32×32 window, stride 8, 16 bins, four offsets. Normal feature z-RMS >3. |
-| Improved (DualStrict) | Gaussian preprocessing σ 0.8, Step 4 ROI plus left-edge guard, F2 and DoG 2/8 RMS, normalized DoG 3/12, repeating-weave branch, 50 px area-only bypass. |
+| Baseline | baseline_cal20, 31×31 replicated local mean residual, opening 1, closing 2, min20 |
+| Gabor | gabor_cal6, 48 px symmetric padding, 4/8/16 px × 0/45/90/135°, every 16th linear sample, population z-RMS, min6 |
+| GLCM | glcm_smallWindow, 12×12 stride 4, 16 levels, four directions, maximum robust deviation and maximum over covering windows, min6 |
+| Improved | improved_marginAB, DualStrict with its original calibration and internal ROIs, empty-branch recovery, compact local refinement, union with unchanged ribbon |
 
-The three comparison methods use original cleanup (opening radius 1, closing radius 2, minimum area 20 px). The optional common ROI is off. Improved uses its own masking and cleanup. No generic cleanup follows its union. Full parameters and formulas are in the [study guide](DEV_CANDIDATES_TR.md) and the fixed code reached from [runDetection](../src/runDetection.m), [detect14](../experiments/dev14/detect14.m) and [fit14](../experiments/dev14/fit14.m).
+Both min6 paths use only 8-connected area removal. See [configuration](../config/defaultConfig.m) and [calibration](../experiments/selectedReferences.m). The historical quantile study is available with `evaluateDev('Legacy',true,...)` and legacy direct calls with `cfg.general.legacy=true`.
 
-Seed 42 selects eight normals per fabric. [56 exact IDs](../audit/cal.csv) are shared by the GUI and final evaluation. Baseline needs no calibration. Fit normal references before reserving a run. The held-out split comprises 97 frames (41 defects, 56 normals). Evaluate every accepted image and every method. Compute full-frame predictions against original canonical GT. The predeclared sensitivity row omits 0080_036_01 when present and is reported alongside the primary all-image result. No parameter adjustment follows the test.
+Seed 42 selects [56 exact development normals](../audit/cal.csv). The remaining 91 dev images support integration checks. Score full frames against canonical GT. Report imageRecall (nonempty prediction) separately from gtHitRate (positive pixel overlap, also the historical defectiveImageDetectionRate). Report the full set first and the sensitivity row excluding 0080_036_01 separately. Preserve the 97-image held-out split (41 defective, 56 normal) for one approved run.
 
 ## Readiness before approval
 

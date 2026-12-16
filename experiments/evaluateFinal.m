@@ -7,10 +7,14 @@ finalFolder = fullfile(root,'results','final');
 parser = inputParser;
 parser.FunctionName = mfilename;
 parser.PartialMatching = false;
+available = ["baseline","gabor","glcm","improved"];
+addParameter(parser,'Methods',available,@(x) isstring(x) && isvector(x) && ...
+    ~isempty(x) && all(ismember(x,available)) && numel(unique(x))==numel(x));
 addParameter(parser,'Split',"dev");
 addParameter(parser,'ConfirmTest',false);
 addParameter(parser,'MaxImages',Inf);
 addParameter(parser,'OutputFolder',"");
+addParameter(parser,'SaveDevMasks',false,@(x) islogical(x) && isscalar(x));
 parse(parser,varargin{:});
 split = parser.Results.Split;
 assert(((ischar(split) && isrow(split)) || (isstring(split) && isscalar(split))) && ...
@@ -18,6 +22,8 @@ assert(((ischar(split) && isrow(split)) || (isstring(split) && isscalar(split)))
     'evaluateFinal:InvalidSplit','Split must be "dev" or "test".');
 split = string(split);
 if split == "test"
+    assert(ismember('Methods',parser.UsingDefaults),'Method selection is development only.');
+    assert(~parser.Results.SaveDevMasks,'SaveDevMasks is development only.');
     confirm = parser.Results.ConfirmTest;
     assert(islogical(confirm) && isscalar(confirm) && confirm, ...
         'evaluateFinal:TestConfirmationRequired','Test split requires ConfirmTest to be logical true.');
@@ -33,7 +39,9 @@ commit = repositoryCommit(root,split == "test");
 
 out = parser.Results.OutputFolder;
 if ismember('OutputFolder',parser.UsingDefaults)
-    out = fullfile(finalFolder,split + "_" + string(datetime('now','Format','yyyyMMdd_HHmmss')));
+    destination = finalFolder;
+    if split=="dev", destination = fullfile(root,'results','metrics','dev_eval'); end
+    out = fullfile(destination,split + "_" + string(datetime('now','Format','yyyyMMdd_HHmmss')));
 end
 assert((ischar(out) && isrow(out) && ~isempty(out)) || ...
     (isstring(out) && isscalar(out) && ~ismissing(out) && strlength(out) > 0), ...
@@ -43,7 +51,7 @@ originalPath = path;
 restorePath = onCleanup(@() path(originalPath));
 addpath(fullfile(root,'config'),fullfile(root,'src'),fullfile(root,'experiments'));
 cfg = defaultConfig();
-methods = ["baseline","gabor","glcm","improved"];
+methods = reshape(parser.Results.Methods,1,[]);
 
 manifestPath = fullfile(root,'dataset','manifest.csv');
 opts = detectImportOptions(manifestPath,'Delimiter',',');
@@ -80,8 +88,11 @@ end
 
 % Calibrate before reserving the final slot. Only development pixels are read here.
 referenceSets = cell(1,numel(methods));
+calibrationSeconds = zeros(numel(methods),1);
 for k = 1:numel(methods)
-    referenceSets{k} = methodSetup(methods(k),cfg,calibration,root);
+    timer = tic;
+    referenceSets{k} = selectedReferences(methods(k),calibration,root,false);
+    calibrationSeconds(k,1) = toc(timer);
 end
 if split == "test"
     reserveTestOutput(finalFolder,out);
@@ -100,17 +111,20 @@ pairCount = height(evaluation) * numel(methods);
 perImage = table('Size',[pairCount numel(names)],'VariableTypes',types,'VariableNames',names);
 errors = table('Size',[0 5],'VariableTypes',repmat({'string'},1,5), ...
     'VariableNames',{'image_id','fabric_type','method','identifier','message'});
-thresholds = table(repmat("improved",numel(fabrics),1),fabrics, ...
-    repmat(cfg.improved.quantile,numel(fabrics),1),nan(numel(fabrics),1), ...
-    'VariableNames',{'method','fabric_type','quantile','threshold'});
-
+thresholds = table();
+writetable(table(methods',calibrationSeconds,'VariableNames',{'method','seconds'}), ...
+    fullfile(out,'calibration_times.csv'));
 index = 0;
 for method = methods
     refs = referenceSets{methods == method};
-    if method == "improved"
-        for ref = reshape(refs,1,[])
-            thresholds.threshold(thresholds.fabric_type == ref.fabricType) = ref.dualStrict.hybrid.threshold;
-        end
+    quantile = NaN;
+    if method=="improved", quantile = cfg.improved.quantile; end
+    for item = reshape(refs,1,[])
+        entry = table(method,item.fabricType,item.version,quantile,double(item.threshold), ...
+            'VariableNames',{'method','fabric_type','version','quantile','threshold'});
+        thresholds = [thresholds;entry]; %#ok<AGROW>
+    end
+    if method=="improved"
         save(fullfile(out,'improved_references.mat'),'refs');
     end
     exampleIndices = zeros(0,1);
@@ -120,8 +134,12 @@ for method = methods
         index = index + 1;
         identity = {row.image_id,row.fabric_type,logical(row.is_defective),method};
         try
-            ref = fabricReference(method,refs,row.fabric_type);
-            [scores,raw,pred,gt] = scoreImage(root,row,method,cfg,ref);
+            ref = refs([refs.fabricType]==row.fabric_type);
+            cfg.general.fabricType = row.fabric_type;
+            [scores,raw,pred,gt,roi] = scoreImage(root,row,method,cfg,ref);
+            if parser.Results.SaveDevMasks
+                save(fullfile(out,method+"_"+row.image_id+".mat"),'pred','roi');
+            end
             perImage(index,:) = [identity,scores,{""}];
             [best,worst,normal] = rankExamples(perImage,[exampleIndices; index]);
             keep = unique([best; worst; normal]);
@@ -167,6 +185,7 @@ end
 writetable(summary,fullfile(out,'summary.csv'));
 writetable(byFabric,fullfile(out,'summary_by_fabric.csv'));
 writetable(thresholds,fullfile(out,'references_thresholds.csv'));
+cfg.general = rmfield(cfg.general,'fabricType');
 writeProtocol(out,split,cfg,commit,calibration,evaluation,methods,height(errors));
 
 fprintf('Final %s evaluation: %d image-method pairs, %d errors.\n',split,pairCount,height(errors));
@@ -251,47 +270,17 @@ end
 rows = rows(indices,:);
 end
 
-function refs = methodSetup(method,cfg,calibration,root)
-%METHODSETUP Calibrate references in memory using the frozen normal development subset.
-
-refs = [];
-if method ~= "baseline"
-    cfg.(char(method)).referenceImageIds = calibration.image_id;
-end
-switch method
-    case "gabor"
-        refs = calibrateGabor(cfg);
-    case "glcm"
-        refs = calibrateGLCM(cfg);
-    case "improved"
-        refs = calibrateFinalImproved(calibration,root);
-end
-end
-
-function ref = fabricReference(method,refs,fabric)
-ref = [];
-if method ~= "baseline"
-    ref = refs(string({refs.fabricType}) == fabric);
-    assert(isscalar(ref),'evaluateFinal:InvalidFabricReference', ...
-        'Expected one %s reference for fabric %s.',method,fabric);
-end
-end
-
-function [scores,raw,pred,gt] = scoreImage(root,row,method,cfg,ref)
+function [scores,raw,pred,gt,roi] = scoreImage(root,row,method,cfg,ref)
 %SCOREIMAGE Detect defects before opening the annotation for scoring.
 
 raw = imread(fullfile(root,row.image_path));
 result = runDetection(raw,method,cfg,ref);
 pred = result.mask;
+roi = result.roi;
 roiExcludedGtPx = 0;
 if row.is_defective
     gt = imread(fullfile(root,row.mask_path));
-    if isfield(result,'roi')
-        roiExcludedGtPx = nnz(gt & ~result.roi);
-    elseif isfield(cfg.general,'useFabricROI') && cfg.general.useFabricROI
-        roi = detectFabricROI(result.processed,cfg);
-        roiExcludedGtPx = nnz(gt & ~roi);
-    end
+    roiExcludedGtPx = nnz(gt & ~roi);
 else
     gt = false(size(pred));
 end
@@ -419,6 +408,20 @@ group = table(method,excluded,plannedImageCount,imageCount,defectiveImageCount, 
     macroF1,macroIoU,macroF1Count,macroIoUCount,normalFalsePositivePixelPercent, ...
     defectiveImageDetectionRate,normalImageFalseAlarmRate,regionRecall,meanRuntimeSec,roiExcludedGtPx, ...
     iouAtLeast010,iouAtLeast050,areaMAEPx,areaWithin25Count);
+% Historical defectiveImageDetectionRate measures contact, not alarm recall.
+group.imageTP = nnz(defective.imageDetected);
+group.imageFN = height(defective)-group.imageTP;
+group.imageFP = nnz(normal.imageDetected | startsWith(normal.note,"error: "));
+group.imageTN = height(normal)-group.imageFP;
+group.imageAccuracy = (group.imageTP+group.imageTN)/height(rows);
+group.imagePrecision = group.imageTP/(group.imageTP+group.imageFP);
+group.imageRecall = group.imageTP/height(defective);
+group.imageF1 = 2*group.imageTP/(2*group.imageTP+group.imageFP+group.imageFN);
+group.balancedAccuracy = (group.imageRecall+group.imageTN/height(normal))/2;
+group.gtHitCount = nnz(defective.overlapsGT);
+group.gtHitRate = defectiveImageDetectionRate;
+group.areaMAPE = mean(areaError./defective.gtPx,'omitnan');
+group.jointCount = nnz(areaError<=.25*defective.gtPx & defective.iou>=.5);
 end
 
 function writeProtocol(out,split,cfg,commit,calibration,evaluation,methods,errorCount)
@@ -430,10 +433,10 @@ closeProtocol = onCleanup(@() fclose(fid));
 fprintf(fid,'MATLAB version: %s\nDate: %s\nGit commit: %s\nSplit: %s\n', ...
     version,char(datetime('now','Format','yyyy-MM-dd HH:mm:ss Z','TimeZone','local')),commit,split);
 fprintf(fid,'Methods run: %s\nImage-method errors: %d\n',join(methods,', '),errorCount);
-fprintf(fid,['Improved: DualStrict. Fixed kernels are recorded in this commit.\n' ...
+fprintf(fid,['R07-B: selected settings override historical fields. Improved: DualStrict + marginAB.\n' ...
     'Normal references: eight per fabric, seed 42. Full masks are scored.\n']);
 fprintf(fid,'Default configuration:\n%s\n',jsonencode(cfg,'PrettyPrint',true));
-fprintf(fid,'Calibration IDs by fabric (Gabor, GLCM, and improved):\n');
+fprintf(fid,'Calibration IDs by fabric (all four detectors):\n');
 for fabric = reshape(unique(calibration.fabric_type),1,[])
     ids = calibration.image_id(calibration.fabric_type == fabric);
     fprintf(fid,'  %s: %s\n',fabric,join(ids,', '));

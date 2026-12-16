@@ -53,7 +53,9 @@ assert(isequal(string(app.method.Items),methods));
 assert(numel(app.compareAxes) == numel(methods) + 2);
 app.selectImage(dev.imageId);
 result = app.runSelected();
-direct = runDetection(imread(devPath),'baseline',defaultConfig(),[]);
+refs = guiReferences(true,[],"baseline");
+ref = refs.baseline([refs.baseline.fabricType]==dev.fabricType);
+direct = runDetection(imread(devPath),'baseline',defaultConfig(),ref);
 assert(~isempty(result),app.status.Text);
 assert(result.stats.totalAreaPx == direct.stats.totalAreaPx);
 assert(app.singleMetrics.Data{1,1} == direct.stats.totalAreaPx);
@@ -62,18 +64,18 @@ app.selectImage(externalPath);
 assert(isempty(app.singleMetrics.Data) && isempty(app.compareMetrics.Data));
 assert(isequal(app.singleAxes(end).XLim,[0.5 45.5]));
 assert(isequal(app.compareAxes(end).YLim,[0.5 31.5]));
-message = "No reference for this fabric. Only Baseline is available for an unrecognized image.";
-for name = methods(2:end)
+message = "No reference for this fabric. Select a supported development scan.";
+for name = methods
     app.method.Value = char(name);
     assert(isempty(app.runSelected()));
     assert(string(app.status.Text) == message);
 end
 compared = app.compareAll();
 assert(numel(compared) == numel(methods));
-assert(~isempty(compared{1}) && all(cellfun(@isempty,compared(2:end))));
+assert(all(cellfun(@isempty,compared)));
 data = app.compareMetrics.Data;
 assert(isequal(string(data(:,1)),methods.'));
-assert(all(string(data(2:end,end)) == message));
+assert(all(string(data(:,end)) == message));
 qualityColumns = ismember(app.compareMetrics.ColumnName,{'Precision','Recall','F1','IoU'});
 assert(all(string(data(1,qualityColumns)) == "n/a"));
 disp('GUI checks passed.');

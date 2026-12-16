@@ -1,4 +1,4 @@
-function main(imagePath, method, testPermission)
+function result = main(imagePath, method, testPermission)
 %MAIN Run and display single-image fabric defect detection from the repository.
 
 repoRoot = fileparts(mfilename('fullpath'));
@@ -38,25 +38,14 @@ else
     end
 end
 
-ref = [];
 method = string(method);
-if any(method == ["gabor","glcm","improved"])
-    if isempty(row)
-        error('main:UnknownFabric', 'This method requires a manifest fabric type.');
-    end
-    calibration = splitGaborDevelopment(manifest,cfg.experiment.randomSeed);
-    switch method
-        case "gabor"
-            cfg.gabor.referenceImageIds = calibration.image_id;
-            refs = calibrateGabor(cfg);
-        case "glcm"
-            cfg.glcm.referenceImageIds = calibration.image_id;
-            refs = calibrateGLCM(cfg);
-        case "improved"
-            refs = calibrateFinalImproved(calibration,repoRoot);
-    end
-    ref = refs(string({refs.fabricType}) == manifest.fabric_type(row));
-end
+assert(isscalar(method) && ismember(method,["baseline","gabor","glcm","improved"]), ...
+    'main:InvalidMethod','Choose baseline, gabor, glcm or improved.');
+assert(~isempty(row),'main:UnknownFabric','A known manifest fabric type is required.');
+calibration = splitGaborDevelopment(manifest,cfg.experiment.randomSeed);
+refs = selectedReferences(method,calibration,repoRoot,true);
+cfg.general.fabricType = manifest.fabric_type(row);
+ref = refs([refs.fabricType]==cfg.general.fabricType);
 
 raw = imread(fullfile(repoRoot, imagePath));
 result = runDetection(raw, method, cfg, ref);
@@ -64,6 +53,7 @@ fprintf('Runtime: %.6f s\n', result.runtimeSec);
 fprintf('Total defect area: %d px (%.3f%%)\n', result.stats.totalAreaPx, result.stats.areaPercent);
 fprintf('Component count: %d\n', result.stats.count);
 
+if nargout>0, return; end
 gt = [];
 if ~isempty(row) && ~ismissing(manifest.mask_path(row)) && strlength(manifest.mask_path(row)) > 0
     gt = logical(imread(fullfile(repoRoot, manifest.mask_path(row))));
