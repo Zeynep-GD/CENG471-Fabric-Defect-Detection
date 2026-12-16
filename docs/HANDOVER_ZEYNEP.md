@@ -1,5 +1,58 @@
 # Zeynep'e teknik devir
 
+## R08 resmî held-out sonuçları (16 Aralık 2026) — güncel durum
+
+Algoritma geliştirme tamamlandı. **Held-out testi tekrar çalıştırılmayacak.** Aşağıdaki eski bölümler tarihseldir; oradaki görevlerden yalnız rapor, sunum ve demo kaldı.
+
+- Dondurulan commit: `cfb523072ba88dbf793494bcd24bb422ae65566e`. MATLAB R2026b.
+- 97 görüntü (41 kusurlu, 56 normal) × 4 yöntem = 388/388, 0 hata.
+- Kalibrasyonda yalnız 56 development normali kullanıldı.
+- **Onay kaydı:** Duhan sohbette ortak onayı ("onaylıyoruz") iletti. **Zeynep'in ayrı yazılı onayı depoda yoktur.**
+- İlk başlatma kabuk tırnak hatası yüzünden değerlendiriciye girmeden durdu (0/388, veri okunmadı). İkinci başlatma tek gerçek koşudur.
+- Sunum ve canlı demo 18 Aralık Cuma. Kod ve rapor teslimi 24 Aralık.
+
+### Ana sonuçlar
+
+| Yöntem | Doğruluk | Recall | Normal alarm /56 | GT teması /41 | IoU≥0,10 | IoU≥0,50 | Micro F1 | Macro F1 | Macro IoU | Alan MAE (px) | Süre (s) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Baseline | %86,60 | %73,17 | 2 | 27 | 12 | 3 | 0,056 | 0,194 | 0,135 | 7834 | 0,072 |
+| Gabor | %67,01 | %46,34 | 10 | 10 | 2 | 0 | 0,097 | 0,039 | 0,023 | 9691 | 0,865 |
+| GLCM | %71,13 | %46,34 | 6 | 9 | 5 | 0 | 0,085 | 0,045 | 0,028 | 8812 | 0,551 |
+| Improved | %92,78 | %90,24 | 3 | 35 | 29 | 13 | 0,238 | 0,453 | 0,345 | 7349 | 0,562 |
+
+Recall, görüntüde herhangi bir alarm çıkmasıdır; doğru yeri bulmak GT temasıdır.
+
+Ek ölçüler (Baseline, Gabor, GLCM, Improved sırasıyla): IoU≥0,01: 27, 10, 7, 33. Medyan mutlak alan hatası: 456, 285, 274, 105 px. Ortalama işaretli alan hatası: −7254, −2713, −7582, −7282 px. ROI 405.889 GT pikselinin 1054'ünü dışladı (%99,74 korundu); 5 görüntü kısmen, hiçbiri tamamen dışlanmadı.
+
+### Sunumda belirtilecek sınırlılıklar
+
+- Piksel örtüşmesi ve alan ölçümü development'a göre belirgin düştü. Improved micro F1 0,640 → 0,238, alan MAE 415 → 7349 px.
+- `0080_036_01` kusur piksellerinin yaklaşık %58'ini tutar. Bu görüntü hariç duyarlılık satırında Improved micro F1 0,455, MAE 2559 px. Resmî sonuç tam kümedir.
+- Development %69, test %42 kusurlu; doğruluk ve precision doğrudan karşılaştırılmamalı. Ayarlar development verisinde seçildi.
+- Kumaş tipi önceden bilinmeli. Kumaş 05'te kusurlu test örneği yok; bazı kusur kodlarında 1–2 örnek var.
+
+### Sunum örnekleri
+
+Görseller veri kümesi pikseli içerdiği için GitHub'a yüklenmedi. Duhan'ın bilgisayarında `results/final/test_20261216_164347/examples/` altındadır (yedek: `C:\School_Project\CENG471_R08_backup_20261216\final\`). Renkler: yeşil doğru, kırmızı yanlış pozitif, mavi kaçan.
+
+| Durum | Görüntü | Dosya |
+|---|---|---|
+| Küçük kusur, başarılı (IoU 0,81) | 0098_019_02 | `improved_best_1_0098_019_02.png` |
+| Küçük kusur, başarılı (IoU 0,80) | 0047_019_04 | `improved_best_2_0047_019_04.png` |
+| Küçük kusur, başarılı (IoU 0,71) | 0029_019_02 | `improved_best_3_0029_019_02.png` |
+| Kaçan kusur | 0018_010_03 | `improved_worst_1_0018_010_03.png` |
+| Kaçan kusur | 0060_022_06 | `improved_worst_2_0060_022_06.png` |
+| Yanlış yerde alarm | 0063_022_00 | `improved_worst_3_0063_022_00.png` |
+| Yanlış alarm, iki uzun çizgi (27.712 px) | 0012_000_02 | `improved_normal_1_0012_000_02.png` |
+| Büyük kusur, kısmi (IoU 0,39) | 0103_010_03 | kayıtlı Improved görseli yok |
+| Çok eksik alan (IoU 0,009) | 0080_036_01 | Improved görseli yok; `gabor_best_3_0080_036_01.png` yalnız Gabor'u gösterir |
+
+### Kanıt dosyaları
+
+[Dondurma kaydı](../results/final/freeze_record.md) · [summary](../results/final/test_20261216_164347/summary.csv) · [görüntü bazında](../results/final/test_20261216_164347/per_image.csv) · [kumaş](../results/final/test_20261216_164347/summary_by_fabric.csv) · [kusur kodu](../results/final/test_20261216_164347/posthoc_by_code.csv) · [boyut](../results/final/test_20261216_164347/posthoc_by_size.csv) · [eşikler](../results/final/test_20261216_164347/references_thresholds.csv) · [protokol ve kalibrasyon kimlikleri](../results/final/test_20261216_164347/protocol.txt)
+
+Boyut sınırları (<1000, 1000–4999, ≥5000 px) koşudan sonra raporlama için seçildi. `test_20261216_164347/` klasörü depoda olduğu için değerlendirici yeni bir test koşusunu reddeder.
+
 ## 16 Aralık entegrasyon ve teslim devri
 
 Sunum ve canlı demo 18 Aralık Cuma. Kod ve rapor teslimi gelecek hafta. Mevcut üretimde Improved DualStrict'tir. Aşağıdaki adaylar development deneyi olarak hazırlanmıştır ve entegrasyonları henüz yapılmamıştır.

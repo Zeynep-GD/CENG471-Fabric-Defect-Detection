@@ -1,8 +1,12 @@
 # CENG471 ID17 · Ajan başlangıcı
 
-## R07-B integration
+## R08 resmî held-out sonucu (16 Aralık 2026)
 
-Production now selects baseline_cal20, gabor_cal6, glcm_smallWindow and improved_marginAB. Team freeze approval is pending. See [the current protocol](docs/FINAL_PROTOCOL.md). Earlier handovers below describe the pre-integration state.
+Algoritma geliştirme kapandı. Resmî değerlendirme `cfb5230` üzerinde bir kez çalıştı: 388/388, 0 hata. Improved: görüntü doğruluğu %92,78, GT teması 35/41, IoU ≥ 0,50 13/41, micro F1 0,238, macro F1 0,453. **Held-out testini tekrar çalıştırmayın; algoritma, eşik ve kalibrasyonu değiştirmeyin.** Tüm sonuçlar ve örnekler: [Zeynep devri](docs/HANDOVER_ZEYNEP.md). Aşağıdaki bölümler tarihseldir.
+
+## R07-B integration (tarihsel)
+
+Production now selects baseline_cal20, gabor_cal6, glcm_smallWindow and improved_marginAB. At that time team freeze approval was pending. See [the current protocol](docs/FINAL_PROTOCOL.md). Earlier handovers below describe the pre-integration state.
 
 ## 16 Aralık devir güncellemesi
 

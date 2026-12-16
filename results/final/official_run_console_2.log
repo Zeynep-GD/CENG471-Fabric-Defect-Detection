@@ -1,0 +1,18 @@
+Calibrated 00
+Calibrated 01
+Calibrated 02
+Calibrated 03
+Calibrated 04
+Calibrated 05
+Calibrated 06
+WARNING: package com.sun.awt not in java.desktop
+WARNING: package com.sun.awt not in java.desktop
+Final test evaluation: 388 image-method pairs, 0 errors.
+      method      imageCount    errorCount    microF1     microIoU    macroF1     macroIoU    normalFalsePositivePixelPercent    regionRecall    meanRuntimeSec    roiExcludedGtPx
+    __________    __________    __________    ________    ________    ________    ________    _______________________________    ____________    ______________    _______________
+
+    "baseline"        97            0         0.055842    0.028723     0.19423     0.13497              7.8338e-05                     0.6          0.071969            1054      
+    "gabor"           97            0          0.09721    0.051088    0.038677    0.023442              0.00046832                 0.22222           0.86461            1054      
+    "glcm"            97            0         0.084517    0.044123    0.044761    0.027613               0.0017166                 0.22222           0.55138            1054      
+    "improved"        97            0          0.23845     0.13536     0.45256       0.345                0.050047                     0.8           0.56193            1054      
+

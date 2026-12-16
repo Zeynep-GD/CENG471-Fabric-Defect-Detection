@@ -1,0 +1,255 @@
+MATLAB version: 26.2.0.3386108 (R2026b)
+Date: 2026-12-16 16:49:26 +0300
+Git commit: cfb523072ba88dbf793494bcd24bb422ae65566e
+Split: test
+Methods run: baseline, gabor, glcm, improved
+Image-method errors: 0
+R07-B: selected settings override historical fields. Improved: DualStrict + marginAB.
+Normal references: eight per fabric, seed 42. Full masks are scored.
+Default configuration:
+{
+  "general": {
+    "defaultMethod": "improved",
+    "legacy": false
+  },
+  "selected": {
+    "baseline": "baseline_cal20",
+    "gabor": "gabor_cal6",
+    "glcm": "glcm_smallWindow",
+    "improved": "improved_marginAB",
+    "revision": "R07-B.1",
+    "roi": "Step4+edge14",
+    "sigma": 0.8,
+    "baselineWindow": 31,
+    "gaborBank": [
+      4,
+      8,
+      16,
+      0,
+      45,
+      90,
+      135
+    ],
+    "padding": 48,
+    "sampleStep": 16,
+    "glcmWindowStrideLevels": [
+      12,
+      4,
+      16
+    ],
+    "offsets": [
+      [
+        0,
+        1
+      ],
+      [
+        -1,
+        1
+      ],
+      [
+        -1,
+        0
+      ],
+      [
+        -1,
+        -1
+      ]
+    ],
+    "threshold": "max of 8 component peaks, 11 bisections",
+    "baselineCleanup": [
+      1,
+      2,
+      20,
+      8
+    ],
+    "textureCleanup": [
+      0,
+      0,
+      6,
+      8
+    ],
+    "improvedPolicy": "DualStrict calibration, compact local refinement OR ribbon"
+  },
+  "preprocessing": {
+    "useGaussian": true,
+    "gaussianSigmaPx": 0.8
+  },
+  "baseline": {
+    "backgroundWindowSizePx": 31,
+    "residualThreshold": 0.08
+  },
+  "gabor": {
+    "wavelengthsPx": [
+      4,
+      8,
+      16
+    ],
+    "orientationsDeg": [
+      0,
+      45,
+      90,
+      135
+    ],
+    "scoreThreshold": 3,
+    "scoreAggregation": "rms",
+    "useFabricROI": false
+  },
+  "glcm": {
+    "windowSizePx": 32,
+    "stridePx": 8,
+    "numGrayLevels": 16,
+    "offsetsPx": [
+      [
+        0,
+        1
+      ],
+      [
+        -1,
+        1
+      ],
+      [
+        -1,
+        0
+      ],
+      [
+        -1,
+        -1
+      ]
+    ],
+    "scoreThreshold": 3
+  },
+  "improved": {
+    "sigmaPx": [
+      2,
+      8
+    ],
+    "quantile": 0.9999,
+    "roi": {
+      "blockWidthPx": 32,
+      "tolerance": 5,
+      "normalRunBlocks": 2,
+      "marginPx": 16,
+      "maxTrimFraction": 0.3
+    }
+  },
+  "postprocessing": {
+    "openingRadiusPx": 1,
+    "closingRadiusPx": 2,
+    "minRegionAreaPx": 20
+  },
+  "experiment": {
+    "randomSeed": 42,
+    "developmentRatio": 0.6,
+    "testRatio": 0.4
+  }
+}
+Calibration IDs by fabric (all four detectors):
+  00: 0001_000_00, 0007_000_00, 0011_000_00, 0014_000_00, 0015_000_00, 0017_000_00, 0018_000_00, 0019_000_00
+  01: 0003_000_01, 0005_000_01, 0006_000_01, 0010_000_01, 0014_000_01, 0016_000_01, 0018_000_01, 0020_000_01
+  02: 0001_000_02, 0003_000_02, 0005_000_02, 0006_000_02, 0007_000_02, 0008_000_02, 0010_000_02, 0013_000_02
+  03: 0001_000_03, 0006_000_03, 0008_000_03, 0009_000_03, 0012_000_03, 0013_000_03, 0015_000_03, 0017_000_03
+  04: 0001_000_04, 0002_000_04, 0005_000_04, 0009_000_04, 0013_000_04, 0014_000_04, 0015_000_04, 0018_000_04
+  05: 0004_000_05, 0005_000_05, 0008_000_05, 0009_000_05, 0010_000_05, 0012_000_05, 0014_000_05, 0020_000_05
+  06: 0005_000_06, 0007_000_06, 0011_000_06, 0013_000_06, 0015_000_06, 0017_000_06, 0018_000_06, 0020_000_06
+Evaluation image IDs (97):
+  0001_000_05
+  0001_000_06
+  0001_002_00
+  0002_000_00
+  0002_000_01
+  0002_000_03
+  0002_000_05
+  0002_000_06
+  0003_000_00
+  0003_000_03
+  0003_000_05
+  0003_000_06
+  0004_000_00
+  0004_000_01
+  0004_000_02
+  0004_000_03
+  0004_000_04
+  0004_000_06
+  0005_000_03
+  0007_000_01
+  0007_000_05
+  0008_000_00
+  0008_000_01
+  0008_000_04
+  0009_000_00
+  0009_000_01
+  0009_000_02
+  0010_000_00
+  0010_000_03
+  0010_000_04
+  0010_000_06
+  0011_000_02
+  0011_000_03
+  0011_000_05
+  0011_006_02
+  0012_000_00
+  0012_000_01
+  0012_000_02
+  0012_000_04
+  0012_000_06
+  0013_000_00
+  0014_000_06
+  0015_000_02
+  0015_000_05
+  0016_000_02
+  0016_000_04
+  0016_000_05
+  0017_000_01
+  0017_000_02
+  0017_000_04
+  0017_002_02
+  0018_000_02
+  0018_000_03
+  0018_000_05
+  0018_010_03
+  0019_000_01
+  0019_000_04
+  0019_000_06
+  0020_000_03
+  0020_000_04
+  0020_016_03
+  0021_016_03
+  0022_019_02
+  0023_019_02
+  0026_019_02
+  0027_019_02
+  0029_019_02
+  0036_019_02
+  0039_019_02
+  0042_019_02
+  0047_019_04
+  0048_019_04
+  0054_019_03
+  0058_019_06
+  0059_019_01
+  0060_022_06
+  0063_022_00
+  0064_022_00
+  0066_023_01
+  0067_023_01
+  0074_010_03
+  0078_025_03
+  0080_036_01
+  0081_006_04
+  0084_030_04
+  0086_030_02
+  0087_030_02
+  0088_030_02
+  0090_002_01
+  0095_010_03
+  0096_030_03
+  0098_019_02
+  0099_019_02
+  0101_022_03
+  0103_010_03
+  0104_022_03
+  0108_025_03
+Scoring errors count as missed defects or failed normal decisions in the image rates.
+Failed defects receive zero F1 and IoU. Readable annotations contribute missed pixels and regions.
+Pixel and region totals use available counts. Mean runtime uses scored images.
+Examples are ranked among scored images. Export errors are counted.
