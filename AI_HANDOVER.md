@@ -1,5 +1,13 @@
 # CENG471 ID17 · Ajan başlangıcı
 
+## 16 Aralık devir güncellemesi
+
+Dört yöntemin geliştirme deneyleri ve iki bağımsız denetim tamamlandı. Sunum ve canlı demo 18 Aralık Cuma, kod ve rapor teslimi gelecek hafta. Zeynep'in entegrasyon ve doğrulama sırası için [güncel devir bölümünü](docs/HANDOVER_ZEYNEP.md#16-aralık-entegrasyon-ve-teslim-devri) okuyun. Aşağıdaki 14 Aralık açıklamaları mevcut üretim sürümünün geçmişidir.
+
+Çalışmalar: [Codex denetimi](audit/independent16/DENETIM_TR.md), [Claude denetimi](audit/indep16/DENETIM_RAPORU_TR.md), [marginAB](audit/target16_codex/SONUCLAR.md) ve [dört yöntem deneyi](audit/fair16_codex/SONUCLAR.md). Bunlar development sonuçlarıdır; adaylar henüz üretime entegre edilmemiştir. Held-out testi için Zeynep ve Duhan'ın ortak açık onayı gerekir.
+
+## 14 Aralık tarihsel kayıt
+
 14 Aralık 2026. Duhan, **Improved = DualStrict** seçimini onayladı. Uygulama ve protokol donduruldu. Zeynep'in incelemesi ve onayı bekleniyor. Gerçek held-out koşusunu bu devirde başlatma.
 
 1. [Zeynep'e devir](docs/HANDOVER_ZEYNEP.md) ve [dondurulan protokolü](docs/FINAL_PROTOCOL.md) oku.

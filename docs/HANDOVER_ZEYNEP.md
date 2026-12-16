@@ -1,5 +1,31 @@
 # Zeynep'e teknik devir
 
+## 16 Aralık entegrasyon ve teslim devri
+
+Sunum ve canlı demo 18 Aralık Cuma. Kod ve rapor teslimi gelecek hafta. Mevcut üretimde Improved DualStrict'tir. Aşağıdaki adaylar development deneyi olarak hazırlanmıştır ve entegrasyonları henüz yapılmamıştır.
+
+- [Codex bağımsız denetimi](../audit/independent16/DENETIM_TR.md) ve [Claude bağımsız denetimi](../audit/indep16/DENETIM_RAPORU_TR.md).
+- [marginAB deneyleri ve sonuçları](../audit/target16_codex/SONUCLAR.md).
+- [Dört yöntemin karşılaştırması ve entegrasyon önerileri](../audit/fair16_codex/SONUCLAR.md), [çalıştırma ayrıntıları](../audit/fair16_codex/README.md), [toplu sonuçlar](../audit/fair16_codex/all_scores.csv) ve [görüntü bazında sonuçlar](../audit/fair16_codex/all_cases.csv).
+
+### Kalan görevler
+
+1. Kalibre edilmiş Baseline yöntemini entegre et.
+2. Kalibre edilmiş Gabor yöntemini entegre et.
+3. 12×12 pencereli yeni GLCM yöntemini entegre et.
+4. Improved + marginAB yöntemini entegre et.
+5. Entegrasyon testlerini ve development sonuç doğrulamasını yap. Aynı görüntü ve referans ayrımını kullan, piksel ve görüntü ölçütlerini ayrı değerlendir.
+6. Ekiple nihai konfigürasyonu belirleyip dondur.
+7. Zeynep ve Duhan'ın ortak açık onayından sonra held-out testini gerçekleştir. Entegre sürümün protokolünü ve değerlendirici uyumluluğunu önce kontrol et.
+8. 18 Aralık sunumunu ve canlı demoyu hazırla.
+9. Raporu doğrulanan nihai sonuçlara göre güncelle. Development ve held-out sonuçlarını ayrı göster.
+
+Öneriler development verilerinden seçildi. Gabor ve GLCM'nin alan doğruluğu sınırlı. Özellikle normal alarm, anlamlı örtüşme ve alan hatasını birlikte değerlendir. Orijinal veri görsellerinin dağıtım izni doğrulanmadığından veri kümesini resmî kaynaktan temin et. Aşağıdaki 14 Aralık metni tarihsel bağlamdır.
+
+MAT dosyaları, ara önbellekler, günlükler ve veri kümesinden üretilen görseller devre dahil edilmedi. Deneylerde kullanılan referans dosyalarını, yerel development verileri kurulduktan sonra `audit/independent16` klasöründe `cal16` çalıştırarak yeniden oluştur. Görsel atlas ve vaka raporlarındaki görüntüler, yerel verilerle ilgili betikler çalıştırıldığında yeniden üretilir. Held-out görüntülerini bu hazırlıkta kullanma.
+
+## 14 Aralık tarihsel kayıt
+
 14 Aralık 2026. Duhan **Improved için DualStrict** seçimini onayladı. MATLAB uygulaması, GUI ve final değerlendiricisi aynı çekirdeği çağırıyor. [Türkçe çalışma rehberi](DEV_CANDIDATES_TR.md) · [Dondurulan protokol](FINAL_PROTOCOL.md) · [Güncel kurulum](INSTALL.md)
 
 Proje kontrollü endüstriyel AITEX görüntülerinde klasik yöntemlerle kusur konumu ve piksel alanı ölçer. Baseline, Gabor ve GLCM ders kapsamındaki akademik karşılaştırmalardır. Duhan'ın denetimi ve önceki ROI ile Pilot A [audit](../audit/DENETIM.md) altında, Zeynep'in Step 1–4 çalışmaları [13 Aralık devir kaydında](../CENG471_ID17_2026-12-13_HANDOVER.md), sonraki adaylar [dev14 deneylerinde](../experiments/dev14/README.md) bulunur. Eski DoG tabanlı Improved, `runDetection` içinde `improved_legacy` adıyla yeniden üretilebilir. Balanced ve Simple, [ortak deney çekirdeğinde](../experiments/dev14/detect14.m) korunuyor.
@@ -30,7 +56,7 @@ Beş normal referans ayrımında DualStrict ortalama 2,2 alarm ve 16,8 yüksek I
 
 18/63 kusurlu karede temas yok. 20 piksel altındaki on kusurun altısına temas edildi. Kırışıklıklarda IoU ≥ 0,10 sayısı 0/3. Yalnız 10/63 karede alan hatası ±%25 içinde. ROI 3.556 GT pikselini dışarıda bırakıyor. Beş büyük atkı kusuru GT piksellerinin %71,1'ini taşıyor. Bu beş kare çıkarıldığında DualStrict mikro F1 0,4650, Step 4 RMS 0,2482. Beş referans ayrımında aynı kusurlu dev kareleri kullanıldı. Kör sonuç hâlâ bekleniyor.
 
-## Zeynep'in kalan işleri
+## 14 Aralık'ta kaydedilen işler
 
 1. Kendi yerel değişikliklerini koru. `git status`, `git switch main`, `git pull --ff-only origin main` ile devir sürümünü al. Dondurulan işlem kodu `df2f615` geçmişinden geliyor. `git log -1 main` güncel birleşimi gösterir.
 2. [Kurulum](INSTALL.md) ve [yalnız dev veri düzeni](../audit/README.md) ile MATLAB'ı hazırla. `addpath('app'); app = fabricDefectApp();` ile dört yöntemi aç. `0102_010_03`, `0069_023_02` ve `0009_000_06` üzerinde başarı, kaçış ve normal alarmı canlı kontrol et. `Compare all` ortak karşılaştırmayı gösterir. Improved kendi ROI'sini kullanır.

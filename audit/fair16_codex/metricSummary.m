@@ -1,0 +1,16 @@
+function S=metricSummary(T)
+for method=unique(T.method,'stable')'
+ a=T(T.method==method,:);d=a(a.gt>0,:);n=a(a.gt==0,:);
+ assert(height(d)==63 && height(n)==28)
+ iou=d.tp./(d.gt+d.fp);rel=abs(d.n-d.gt)./d.gt;
+ recall=mean(d.n>0);specificity=mean(n.n==0);
+ r=struct('method',method,'accuracy',mean((a.n>0)==(a.gt>0)),...
+ 'balanced',(recall+specificity)/2,'recall',recall,'fa',nnz(n.n),...
+ 'hit',nnz(d.tp),'micro',2*sum(a.tp)/sum(a.gt+a.n),'macro',mean(2*d.tp./(d.gt+d.n)),...
+ 'i10',nnz(iou>=.1),'i50',nnz(iou>=.5),'mae',mean(abs(d.n-d.gt)),...
+ 'mape',mean(rel),'area25',nnz(rel<=.25),'joint',nnz(rel<=.25&iou>=.5),...
+ 'sec',mean(a.sec,'omitnan'),'normalPixels',sum(n.fp));
+ if ~exist('rows','var'),rows=r;else,rows(end+1)=r;end
+end
+S=struct2table(rows);
+end
