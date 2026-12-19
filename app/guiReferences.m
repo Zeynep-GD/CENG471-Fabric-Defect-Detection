@@ -1,7 +1,8 @@
-function refs = guiReferences(~,progressFcn,methods)
-% The selected ROI is mandatory. The first argument preserves the GUI API.
-if nargin<2 || isempty(progressFcn), progressFcn = @(fraction,message) []; end
-if nargin<3, methods = ["baseline","gabor","glcm","improved"]; end
+function refs = guiReferences(progressFcn,methods)
+%GUIREFERENCES Load or build the calibrated references of the requested methods.
+
+if nargin<1 || isempty(progressFcn), progressFcn = @(fraction,message) []; end
+if nargin<2, methods = ["baseline","gabor","glcm","improved"]; end
 root = fileparts(fileparts(mfilename('fullpath')));
 oldPath = path;
 restore = onCleanup(@() path(oldPath));

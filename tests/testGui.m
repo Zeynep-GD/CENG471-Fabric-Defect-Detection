@@ -53,7 +53,7 @@ assert(isequal(string(app.method.Items),methods));
 assert(numel(app.compareAxes) == numel(methods) + 2);
 app.selectImage(dev.imageId);
 result = app.runSelected();
-refs = guiReferences(true,[],"baseline");
+refs = guiReferences([],"baseline");
 ref = refs.baseline([refs.baseline.fabricType]==dev.fabricType);
 direct = runDetection(imread(devPath),'baseline',defaultConfig(),ref);
 assert(~isempty(result),app.status.Text);

@@ -8,12 +8,12 @@ assert(height(evaluation)==91 && all(evaluation.split=="dev"))
 ids = ["0001_000_01","0032_019_02","0105_010_03","0089_002_01", ...
     "0102_010_03","0094_027_05","0016_006_02"];
 assert(all(ismember(ids,evaluation.image_id)))
-folder = fullfile(root,'results','metrics','r07_gui');
+folder = fullfile(root,'results','metrics','gui_check');
 if ~isfolder(folder), mkdir(folder); end
 app = fabricDefectApp();
 cleanup = onCleanup(@() delete(app.figure));
 assert(strcmp(app.roi.Enable,'off') && app.roi.Value)
-refs = guiReferences(true);
+refs = guiReferences();
 methods = ["Baseline","Gabor","GLCM","Improved"];
 for id = ids
     row = evaluation(evaluation.image_id==id,:);

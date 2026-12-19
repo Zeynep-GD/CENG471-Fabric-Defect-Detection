@@ -1,17 +1,15 @@
+# AFID images and generated masks
 dataset/defective/
 dataset/non_defective/
 dataset/ground_truth/
 dataset/ground_truth_binary/
 
+# Generated outputs
 results/calibration/
 results/figures/
 results/metrics/
-results/final/
-results/mask_hashes_*.txt
-audit/*.png
-audit/*.mat
-audit/*.log
-audit/*.asv
+results/final/**/examples/
+results/final/**/*.mat
 
 *.asv
 *.autosave

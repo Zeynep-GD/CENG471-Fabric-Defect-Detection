@@ -1,5 +1,5 @@
 function testMetrics()
-%TESTMETRICS Verify P06 using small masks with hand-calculated results.
+%TESTMETRICS Verify area analysis and metrics using small masks with hand-calculated results.
 
 repoRoot = fileparts(fileparts(mfilename('fullpath')));
 originalPath = path;

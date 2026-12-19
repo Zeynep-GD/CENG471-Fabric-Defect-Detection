@@ -5,8 +5,8 @@ cfg = defaultConfig();
 assert(all(rows.split=="dev" & ~rows.is_defective) && ...
     numel(unique(rows.image_id))==height(rows),'Invalid calibration membership.');
 fabrics = unique(rows.fabric_type);
-% Isolated synthetic fixtures have no archived ID list.
-membership = fullfile(root,'audit','cal.csv');
+% Synthetic test fixtures have no calibration ID list.
+membership = fullfile(root,'dataset','calibration_ids.csv');
 if isfile(membership)
     frozen = readtable(membership,'Delimiter',',','ExpectedNumVariables',6, ...
         'ReadVariableNames',true,'TextType','string');

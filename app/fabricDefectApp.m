@@ -266,7 +266,6 @@ end
         outputs = runMethods(1:methodCount,true);
     end
 
-
     function outputs = runMethods(indices,comparing)
         outputs = cell(size(indices));
         try
@@ -361,7 +360,7 @@ end
     function refs = loadReferences(requested)
         dialog = [];
         try
-            refs = guiReferences(true,@updateProgress,requested);
+            refs = guiReferences(@updateProgress,requested);
         catch exception
             finishProgress();
             rethrow(exception);

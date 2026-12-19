@@ -1,19 +1,19 @@
 # AITEX Fabric Image Database (AFID)
 
-The official description reports 245 fabric images, including 105 defective and 140 defect-free images, across seven fabric types at 4096 × 256 pixels. See the local audit below for the installed copy. [Official AITEX source](https://www.aitex.es/afid/)
+The official description reports 245 fabric images, including 105 defective and 140 defect-free images, across seven fabric types at 4096 × 256 pixels. See the local audit below for the copy used here. [Official AITEX source](https://www.aitex.es/afid/)
 
 Silvestre-Blanes, J., Albero-Albero, T., Miralles, I., Pérez-Llorens, R., and Moreno, J. (2019). *A Public Fabric Database for Defect Detection Methods and Results*. AUTEX Research Journal, 19(4), 363–374. [DOI 10.2478/aut-2019-0035](https://doi.org/10.2478/aut-2019-0035)
 
 ## Local file placement
 
-For a new checkout, create the folders using the [root README instructions](../README.md#matlab-environment-and-local-setup). Obtain the three archives from the official AITEX page. Extract the PNG files directly into the matching folders, with no nested archive directory. Use the same archive contents on both computers and preserve the original filenames and image data.
+Download the three archives from the official AITEX page and extract the PNG files directly into the matching folders, with no nested directory. Keep the original filenames and image data. The [project README](../README.md#setup) lists the setup commands.
 
 | Directory | Archive | Files |
 | --- | --- | --- |
 | `dataset/defective/` | `defect_images.zip` | Defective fabric images. |
 | `dataset/non_defective/` | `nodefect_images.zip` | Defect-free fabric images. |
 | `dataset/ground_truth/` | `mask_images.zip` | Pixel-level annotations for defective images. |
-| `dataset/ground_truth_binary/` | Generated locally | One logical PNG per accepted defective image after visual approval. |
+| `dataset/ground_truth_binary/` | Generated locally | One logical PNG per accepted defective image. |
 
 AITEX requests a citation to the dataset paper. A license covering the raw images and masks was not verified from the sources consulted. Keep the PNGs and ZIP archives out of Git and confirm usage and redistribution terms with AITEX before sharing the raw files.
 
@@ -54,7 +54,7 @@ Expected names are `nnnn_ddd_ff.png` for images and `nnnn_ddd_ff_mask.png` for m
 
 - The defect-free folder contains 140 standard `000` names plus `0018_00_01.png`. The standard `0018_000_01.png` also exists. The decoded pixel arrays differ.
 - There are 103 exact image-mask filename matches, all with matching dimensions. The images `0044_019_04.png` and `0097_030_03.png` each have two dimension-matched files ending in `_mask1.png` and `_mask2.png`. They have no standard `_mask.png`. The image `0100_025_08.png` has no mask, and fabric `08` has no defect-free image for calibration.
-- The previous validator required strictly black-and-white masks. The local copy has 94 masks with intermediate intensities, including 61 without white pixels. Twelve have an alpha channel with partially opaque pixels. This explains why the earlier strict validation rejected many masks. `0106_010_03_mask.png` is entirely black, with no palette or alpha.
+- The local copy has 94 masks with intermediate intensities, including 61 without white pixels. Twelve have an alpha channel with partially opaque pixels. `0106_010_03_mask.png` is entirely black, with no palette or alpha.
 - The final dataset has 244 accepted images after three exclusions, including 104 defective and 140 defect-free images. All 107 source annotations match their associated image in width and height, including numbered components and the entirely black annotation. The canonical mask for `0094_027_05` retains 3796 × 256 pixels.
 
 ### Project annotation policy
@@ -65,7 +65,7 @@ For the 12 alpha masks, alpha ranged from 26 to 255 across the files. No pixel w
 
 The numbered masks are inspected individually before taking a pixelwise logical OR. The canonical masks for `0044_019_04` and `0097_030_03` have 82 and 86 foreground pixels respectively. The audit saves raw-mask statistics in `results/figures/afid_annotation_qc/mask_audit.csv` and nine diagnostic PNGs in the same directory. These show the fabric, raw mask, alpha when available, candidate, overlay, and histogram. For numbered masks, the overlay shows the OR union.
 
-The nine diagnostic previews were reviewed with AI assistance. Zeynep ran the approved preparation mode and generated the local manifest and 104 canonical masks. Duhan's independent visual review and reproduction on his own checkout are pending.
+The nine diagnostic previews were reviewed with AI assistance. Zeynep ran the approved preparation mode and generated the manifest and 104 canonical masks. Duhan reproduced the preparation on a second checkout on 12 December 2026.
 
 ### Exclusions
 
@@ -109,11 +109,11 @@ image_id,image_path,mask_path,fabric_type,is_defective,split
 
 Ground truth masks are used for pixel-level evaluation and optional visualization. Generated PNGs are read back as logical arrays and checked against the candidate pixels and dimensions. For a verified defect-free image, use an all-false ground truth mask of the original height and width during evaluation. Ground truth masks must never be used as inputs to the detectors.
 
-The split uses seed `42` and targets 60% development and 40% test within each fabric and defect-status group. Sorted paths, MATLAB's Twister generator, and `randperm` make assignment reproducible. Exact copies of decoded images with the same labels stay together. A one-group stratum stays in development. Larger strata are split as close to the target image count as the groups allow. Source roll identifiers were unavailable, so related images from the same roll could still cross partitions. Build texture references from defect-free development images. Use only development images and annotations to choose detector parameters and use the test partition for evaluation after settings are fixed.
+The split uses seed `42` and targets 60% development and 40% test within each fabric and defect-status group. Sorted paths, MATLAB's Twister generator, and `randperm` make assignment reproducible. Exact copies of decoded images with the same labels stay together. A one-group stratum stays in development. Larger strata are split as close to the target image count as the groups allow. Source roll identifiers were unavailable, so related images from the same roll could still cross partitions. References were built from defect-free development images only. Detector settings were chosen on development images, and the test partition was used once after they were fixed. [`calibration_ids.csv`](calibration_ids.csv) lists the 56 calibration images, eight per fabric.
 
 ### Small annotations
 
-The 106 nonempty source annotations have 9 to 233,499 foreground pixels, with 17 below 20 pixels. These are counts per source file, including numbered components before OR. The current `cfg.postprocessing.minRegionAreaPx = 20` filters detected components, and morphological opening can also erase narrow or small regions. Both can remove genuine small defects. Investigate their effect during P03 and later parameter evaluation using development samples only.
+The 106 nonempty source annotations have 9 to 233,499 foreground pixels, with 17 below 20 pixels. These are counts per source file, including numbered components before OR. The area filters (20 px for Baseline, 6 px for Gabor and GLCM) and morphological opening can remove genuine small defects.
 
 ## Run and inspect
 
@@ -131,41 +131,16 @@ manifest = prepareDataset('approved');
 disp(groupsummary(manifest, {'fabric_type', 'is_defective', 'split'}))
 ```
 
-Duhan should extract the same three archives into the listed folders, run the audit, review the previews independently, and compare the counts and exclusions with Zeynep's copy. Then run the approved command with the same project revision. Compare the two CSVs, the per-fabric split above, and the sorted SHA-256 hashes of the binary PNGs. Report any differences before proceeding. The generator verifies existing mask pixels and retains matching files. A different existing manifest or generated mask raises an error for review.
+The command verifies existing masks and keeps matching files. A different manifest or mask raises an error for review. To compare two copies, compare the sorted SHA-256 hashes of the binary PNGs:
 
 ```powershell
 Get-ChildItem -File dataset/ground_truth_binary/*.png | Sort-Object Name |
     ForEach-Object { "{0} {1}" -f $_.Name, (Get-FileHash -LiteralPath $_.FullName).Hash }
 ```
 
-The P02-FINAL rerun in MATLAB R2026b verified every image and mask path, the empty mask paths for normal images, all 104 logical masks against expected pixels, and the complete split. SHA-256 hashes and modification timestamps for 354 raw files, 104 canonical masks, and both CSVs matched before and after. The independent synthetic check passed.
+The preparation code has a synthetic test:
 
 ```matlab
 addpath(fullfile(pwd, 'tests'));
 testDatasetPreparation();
-```
-
-For later import, set text column types explicitly before calling `readtable`. This preserves fabric codes such as `01`.
-
-```matlab
-manifestPath = fullfile('dataset', 'manifest.csv');
-options = detectImportOptions(manifestPath);
-options = setvartype(options, ...
-    {'image_id', 'image_path', 'mask_path', 'fabric_type', 'split'}, 'string');
-manifest = readtable(manifestPath, options);
-```
-
-To inspect development samples, display up to two defective development examples and their annotations.
-
-```matlab
-rows = find(manifest.split == "dev" & manifest.is_defective == 1, 2);
-for row = rows'
-    figure('Name', char(manifest.image_id(row)));
-    subplot(2, 1, 1)
-    imshow(char(fullfile(pwd, manifest.image_path(row))))
-    title('Development image')
-    subplot(2, 1, 2)
-    imshow(char(fullfile(pwd, manifest.mask_path(row))))
-    title('Ground truth')
-end
 ```

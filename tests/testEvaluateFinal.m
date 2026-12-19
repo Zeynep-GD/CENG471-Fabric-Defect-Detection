@@ -26,7 +26,7 @@ expectError(@() evaluateFinal('Split',"test",'ConfirmTest',true, ...
 
 calibration = fullfile(fixture,'results','calibration');
 mkdir(calibration);
-sentinel = fullfile(calibration,'glcmReference.mat');
+sentinel = fullfile(calibration,'sentinel.mat');
 marker = pi;
 save(sentinel,'marker');
 before = calibrationSnapshot(calibration);
@@ -87,7 +87,7 @@ copyfile(fullfile(root,'config'),fullfile(fixture,'config'));
 copyfile(fullfile(root,'src'),fullfile(fixture,'src'));
 copyfile(fullfile(root,'main.m'),fixture);
 mkdir(fullfile(fixture,'experiments'));
-for file = ["evaluateFinal.m","selectedReferences.m","calibrateGabor.m","calibrateGLCM.m","calibrateFinalImproved.m","splitGaborDevelopment.m"]
+for file = ["evaluateFinal.m","selectedReferences.m","calibrateFinalImproved.m","splitGaborDevelopment.m"]
     copyfile(fullfile(root,'experiments',file),fullfile(fixture,'experiments'));
 end
 for folder = ["dev14","step1_roi_ablation","step2_postprocessing","step3_detector_improvement","step4_final_refinement"]

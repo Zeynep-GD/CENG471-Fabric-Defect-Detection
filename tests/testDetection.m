@@ -1,5 +1,5 @@
 function testDetection()
-%TESTDETECTION Check P03 behavior using synthetic inputs only.
+%TESTDETECTION Check preprocessing and mask cleanup with synthetic inputs.
 
 repoRoot = fileparts(fileparts(mfilename('fullpath')));
 originalPath = path;
@@ -36,37 +36,6 @@ assert(isequal(size(blurred), size(impulse)));
 assert(blurred(9, 11) < 1 && blurred(9, 10) > 0);
 assert(all(abs(preprocessImage(ones(5, 9), cfg) - 1) < 1e-12, 'all'));
 disp('Preprocessing checks passed.');
-
-for width = [19 43]
-    I = 0.6 * ones(33, width);
-    [mask, score] = detectBaseline(I, cfg);
-    assert(isequal(size(mask), size(I)) && isequal(size(score), size(I)));
-    assert(islogical(mask) && ~any(mask(:)) && all(score(:) == 0));
-end
-I = 0.5 * ones(90, 130);
-I(36:40, 36:40) = 0.95;
-I(51:55, 91:95) = 0.05;
-[mask, score] = detectBaseline(I, cfg);
-assert(islogical(mask) && isa(score, 'double'));
-assert(isequal(size(mask), size(I)) && isequal(size(score), size(I)));
-assert(all(isfinite(score(:)) & score(:) >= 0));
-assert(mask(38, 38) && mask(53, 93) && all(score(mask) > cfg.baseline.residualThreshold));
-assert(~any(mask([1 end], :), 'all') && ~any(mask(:, [1 end]), 'all'));
-
-% At the upper-left corner, replication repeats the lone bright value four times.
-smallWindow = cfg;
-smallWindow.baseline.backgroundWindowSizePx = 3;
-corner = zeros(4, 6);
-corner(1, 1) = 1;
-[~, score] = detectBaseline(corner, smallWindow);
-assert(abs(score(1, 1) - 5/9) < 1e-12);
-smallWindow.baseline.residualThreshold = score(1, 1);
-mask = detectBaseline(corner, smallWindow);
-assert(~mask(1, 1)); % The comparison is strictly greater than the threshold.
-smallWindow.baseline.backgroundWindowSizePx = 4;
-assertRejects(@() detectBaseline(corner, smallWindow));
-assertRejects(@() detectBaseline(single(corner), cfg));
-disp('Baseline checks passed.');
 
 noCleanup = cfg;
 noCleanup.postprocessing.openingRadiusPx = 0;

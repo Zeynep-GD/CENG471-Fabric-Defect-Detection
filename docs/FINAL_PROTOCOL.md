@@ -1,6 +1,6 @@
 # CENG471 ID17 — R07-B evaluation protocol
 
-**Completed on 2026-12-16. Do not run the held-out evaluation again.** Frozen commit `cfb523072ba88dbf793494bcd24bb422ae65566e`; 388/388 image-method evaluations, 0 errors. Evidence: [freeze record](../results/final/freeze_record.md) and [official outputs](../results/final/test_20261216_164347/). Results: [handover summary](HANDOVER_ZEYNEP.md).
+**Completed on 2026-12-16. Do not run the held-out evaluation again.** Frozen commit `cfb523072ba88dbf793494bcd24bb422ae65566e`; 388/388 image-method evaluations, 0 errors. Evidence: [freeze record](../results/final/freeze_record.md) and [official outputs](../results/final/test_20261216_164347/). Results: [README summary](../README.md#results).
 
 **Approval record.** Duhan stated in chat on 2026-12-16 that the freeze and the run were approved jointly by Zeynep and Duhan. No separate written approval by Zeynep is present in this repository.
 
@@ -17,14 +17,14 @@ All four methods require a known fabric and an 8-bit grayscale scan. The compari
 | GLCM | glcm_smallWindow, 12×12 stride 4, 16 levels, four directions, maximum robust deviation and maximum over covering windows, min6 |
 | Improved | improved_marginAB, DualStrict with its original calibration and internal ROIs, empty-branch recovery, compact local refinement, union with unchanged ribbon |
 
-Both min6 paths use only 8-connected area removal. See [configuration](../config/defaultConfig.m) and [calibration](../experiments/selectedReferences.m). The historical quantile study is available with `evaluateDev('Legacy',true,...)` and legacy direct calls with `cfg.general.legacy=true`.
+Both min6 paths use only 8-connected area removal. See [configuration](../config/defaultConfig.m) and [calibration](../experiments/selectedReferences.m).
 
-Seed 42 selects [56 exact development normals](../audit/cal.csv). The remaining 91 dev images support integration checks. Score full frames against canonical GT. Report imageRecall (nonempty prediction) separately from gtHitRate (positive pixel overlap, also the historical defectiveImageDetectionRate). Report the full set first and the sensitivity row excluding 0080_036_01 separately. The 97-image held-out split (41 defective, 56 normal) was used for one run.
+Seed 42 selects [56 exact development normals](../dataset/calibration_ids.csv) (stored as `audit/cal.csv` at the frozen commit). The remaining 91 dev images support integration checks. Score full frames against canonical GT. Report imageRecall (nonempty prediction) separately from gtHitRate (positive pixel overlap, also the historical defectiveImageDetectionRate). Report the full set first and the sensitivity row excluding 0080_036_01 separately. The 97-image held-out split (41 defective, 56 normal) was used for one run.
 
 ## Pre-run checklist (historical, completed)
 
 1. Verify the local freeze commit and clean `src`, `config`, `experiments`, manifest and calibration ID list. Check MATLAB R2026b + Image Processing Toolbox.
-2. Verify that the original data and canonical annotations are already installed on the final machine. The evaluator checks file presence once armed. Do not preview held-out inputs or change its manifest. A fresh setup for development is described in [audit setup](../audit/README.md).
+2. Verify that the original data and canonical annotations are already installed on the final machine. The evaluator checks file presence once armed. Do not preview held-out inputs or change its manifest. Setup is described in the [README](../README.md#setup).
 3. Check that `results/final/` has no prior test reservation. Preserve the folder after a real run.
 4. Obtain explicit approval for the run from both team members after Zeynep's review. The command below was run once from the frozen checkout. It is kept for the record only.
 
