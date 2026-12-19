@@ -52,8 +52,8 @@ Exact settings are in the [evaluation protocol](docs/FINAL_PROTOCOL.md).
 Process one image and show the result:
 
 ```matlab
-main                                               % first defective development image, Improved
-main('dataset/defective/0102_010_03.png','gabor')  % baseline, gabor, glcm or improved
+main                                                  % first defective development image, Improved
+main('dataset/defective/0102_010_03.png','improved')  % or baseline, gabor, glcm
 ```
 
 Open the GUI:
