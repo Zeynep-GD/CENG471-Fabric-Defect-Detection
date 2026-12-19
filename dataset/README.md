@@ -65,7 +65,6 @@ For the 12 alpha masks, alpha ranged from 26 to 255 across the files. No pixel w
 
 The numbered masks are inspected individually before taking a pixelwise logical OR. The canonical masks for `0044_019_04` and `0097_030_03` have 82 and 86 foreground pixels respectively. The audit saves raw-mask statistics in `results/figures/afid_annotation_qc/mask_audit.csv` and nine diagnostic PNGs in the same directory. These show the fabric, raw mask, alpha when available, candidate, overlay, and histogram. For numbered masks, the overlay shows the OR union.
 
-The nine diagnostic previews were reviewed with AI assistance. Zeynep ran the approved preparation mode and generated the manifest and 104 canonical masks. Duhan reproduced the preparation on a second checkout on 12 December 2026.
 
 ### Exclusions
 
